@@ -133,7 +133,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.54</small>
+    <small id="ver">Version 1.55</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -1813,11 +1813,13 @@ function tdLive(dt){
   /* (user, v1.21) the computer always goes after your scorer (was 65%): its closest man dives at him once; if he misses, the
      next closest who hasn't tried goes, and so on, until one knocks him down or they've all tried */
   const nextChaser = () => { let best = null, bd = 1e9;
-    for (const o of G.all){ if (o.team === T || isHuman(o.team) || G.tdTried.has(o) || o.downT > 0 || o.fallT > 0) continue; const k = dist(o,S); if (k < bd){ bd = k; best = o; } }
+    for (const o of G.all){ if (o.team === T || o === me || G.tdTried.has(o) || o.downT > 0 || o.fallT > 0) continue; const k = dist(o,S); if (k < bd){ bd = k; best = o; } }
     if (best) G.tdTried.add(best); return best || false; };
   /* (user, v1.50) one chaser at the score, and one more joins every 1.5 s (every 1 s from v1.53) until the spike. A chaser who misses gets up and keeps
      chasing and diving. They stop once your scorer is knocked down or at the spike. */
-  if (G.tdChaser === null && isHuman(T)){ G.tdTried = new Set(); const f = nextChaser(); G.tdChaser = f ? [f] : []; G.tdNextAdd = 1; }
+  /* (user, v1.55) the same when the computer scores: you chase with your defender, and your teammates join one more every second.
+     The computer's scorer tries to get away on half its touchdowns. */
+  if (G.tdChaser === null){ G.tdTried = new Set(); const f = isHuman(T) ? nextChaser() : null; G.tdChaser = f ? [f] : []; G.tdNextAdd = 1; G.tdEvade = !isHuman(T) && rnd() < 0.5; }
   if (Array.isArray(G.tdChaser) && !G.tdKnocked) while (G.t >= G.tdNextAdd && G.tdNextAdd < TD_CELEB){ const n = nextChaser(); if (n) G.tdChaser.push(n); G.tdNextAdd += 1; }
   const isChaser = p => Array.isArray(G.tdChaser) && G.tdChaser.includes(p) && !G.tdKnocked && G.t < TD_CELEB;
   if (flopMode() && input.btnEdge){ const f = flopReady();
@@ -1855,6 +1857,12 @@ function tdLive(dt){
       const K = G.tdPile, kUp = K.piled || pileOpen(K), hit = kUp && diveHit(p.x, p.y, K, 0, SPD.dive);   /* (user, v1.44) no pile-on until he's back up: they run to him but don't dive */
       if (hit){ const vx = K.x + (K.vx||0)*hit.t - p.x, vy = K.y + (K.vy||0)*hit.t - p.y, n = Math.hypot(vx,vy) || 1; p.proneUp = false; p.dive = {t:0, vx:vx/n*SPD.dive, vy:vy/n*SPD.dive}; if (vx) p.facing = Math.sign(vx); p.pileDive = true; }   // v1.49 fix: aimed where he'll be, as predicted, not where he is
       else moveToward(p, K, spd, dt); }
+    else if (p === S && G.tdEvade && !G.tdKnocked && G.t < TD_CELEB){   /* (user, v1.55) the computer's scorer runs from any chaser within 3 yd, straight away from the nearest, along the sideline if he's on one */
+      let near = null, nd = 3; for (const o of G.all){ if (o.team === T || o.dive || o.downT > 0 || o.fallT > 0) continue; const k = dist(o, S); if (k < nd){ nd = k; near = o; } }
+      if (near){ let ax = S.x - near.x, ay = S.y - near.y; const n = Math.hypot(ax, ay) || 1; ax /= n; ay /= n;
+        if ((S.y <= 0.95 && ay < 0) || (S.y >= FW - 0.3 && ay > 0)){ ay = 0; ax = Math.sign(ax) || 1; }
+        moveToward(S, {x:S.x + ax*3, y:S.y + ay*3}, TD_SPD(), dt); }
+      else { S.vx = S.vy = 0; } }
     else if (p.team === T && p !== S){ const k = dist(p,S) || 1; if (k > 1.25){ moveToward(p, {x:S.x - (S.x-p.x)/k*1.2, y:S.y - (S.y-p.y)/k*1.2}, TD_SPD(), dt); } else { p.vx = p.vy = 0; p.tdArrived = true; } }   // he got to the scorer: hands up and held (user, v1.11)
     else {   // slows to a stop over about a second
       const f = Math.exp(-3*dt); p.tdVx = (p.tdVx||0)*f; p.tdVy = (p.tdVy||0)*f; p.x += p.tdVx*dt; p.y += p.tdVy*dt; p.vx = p.tdVx; p.vy = p.tdVy; }
