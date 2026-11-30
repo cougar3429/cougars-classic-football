@@ -133,7 +133,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.52</small>
+    <small id="ver">Version 1.53</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -1811,10 +1811,10 @@ function tdLive(dt){
   const nextChaser = () => { let best = null, bd = 1e9;
     for (const o of G.all){ if (o.team === T || isHuman(o.team) || G.tdTried.has(o) || o.downT > 0 || o.fallT > 0) continue; const k = dist(o,S); if (k < bd){ bd = k; best = o; } }
     if (best) G.tdTried.add(best); return best || false; };
-  /* (user, v1.50) one chaser at the score, and one more joins every 1.5 s until the spike. A chaser who misses gets up and keeps
+  /* (user, v1.50) one chaser at the score, and one more joins every 1.5 s (every 1 s from v1.53) until the spike. A chaser who misses gets up and keeps
      chasing and diving. They stop once your scorer is knocked down or at the spike. */
-  if (G.tdChaser === null && isHuman(T)){ G.tdTried = new Set(); const f = nextChaser(); G.tdChaser = f ? [f] : []; G.tdNextAdd = 1.5; }
-  if (Array.isArray(G.tdChaser) && !G.tdKnocked) while (G.t >= G.tdNextAdd && G.tdNextAdd < TD_CELEB){ const n = nextChaser(); if (n) G.tdChaser.push(n); G.tdNextAdd += 1.5; }
+  if (G.tdChaser === null && isHuman(T)){ G.tdTried = new Set(); const f = nextChaser(); G.tdChaser = f ? [f] : []; G.tdNextAdd = 1; }
+  if (Array.isArray(G.tdChaser) && !G.tdKnocked) while (G.t >= G.tdNextAdd && G.tdNextAdd < TD_CELEB){ const n = nextChaser(); if (n) G.tdChaser.push(n); G.tdNextAdd += 1; }
   const isChaser = p => Array.isArray(G.tdChaser) && G.tdChaser.includes(p) && !G.tdKnocked && G.t < TD_CELEB;
   if (flopMode() && input.btnEdge){ const f = flopReady();
     if (f){ me.flopper = true; me.humanFlop = true; me.nextBack = null; me.vx = me.vy = 0; me.facing = f.back ? -f.s : f.s;
