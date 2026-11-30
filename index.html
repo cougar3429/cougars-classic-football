@@ -133,7 +133,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.49</small>
+    <small id="ver">Version 1.50</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -968,7 +968,7 @@ function snap(){
   G.phase = 'live'; G.mode = 'pass'; G.tapNoDir = false; G.liveT = 0; G.aimArmed = false; G.ctl = null; G.ballTeam = G.off; G.stats.plays++;
   G.cq = {think:0, scramble:false};
   G.fumText = null; G.wrAsg = null; G.wrAsgC = null; musicStop(); chantTick(false);
-  for (const p of G.all){ p.fallT = 0; p.pickT = 0; p.hitBefore = false; p.proneUp = false; p.dvRolled = false; p.slowT = 0; p.imm = new Map(); p.dive = null; p.downT = 0; p.timm = new Map(); p.spinT = 0; p.behindT = 0; p.boost = false; p.blockedT = 0; p.grappled = false; p.turned = false; p.backFall = false; }
+  for (const p of G.all){ p.tripT = 0; p.fallT = 0; p.pickT = 0; p.hitBefore = false; p.proneUp = false; p.dvRolled = false; p.slowT = 0; p.imm = new Map(); p.dive = null; p.downT = 0; p.timm = new Map(); p.spinT = 0; p.behindT = 0; p.boost = false; p.blockedT = 0; p.grappled = false; p.turned = false; p.backFall = false; }
   G.grapple = null;
   for (const w of G.wrs){ w.wp = routeWaypoints(w.route, w.x, w.y, d); w.wpi = 0; w.stopped = false; w.restartT = null; w.free = 0; w.rand = false; w.turnId = 0; }
   for (const b of G.dbs){
@@ -1526,6 +1526,7 @@ function sim(dt){
   if (G.ball.state !== 'held') return;
   if (G.grapple) return grappleStep(dt);
   const c = G.ball.carrier, T = G.ballTeam, dirT = dirOf(T);
+  if (c.tripT > 0) return tripStep(c, dt);
   if ((c.x-goalX(T))*dirT >= 0) return endPlay('TD', {team:T});
   /* a diving ball carrier (user, v0.49/v0.51): a touch while he's airborne doesn't put him down, but he's down the moment
      he lands; a touch while he's on the ground (before he's back up) puts him down right there */
@@ -1554,15 +1555,15 @@ function sim(dt){
     sfx('tackle');
     /* a dive that's the first contact on the runner this play (alone or at the same moment as others) forces a fumble 15% of the time (user, v0.92; was 20%) */
     /* first contact this play: a dive knocks it loose 12% of the time, a regular tackle 6% (user, v1.05), sacks included */
-    if (!c.hitBefore && rnd() < (hitters.some(h => h.dive) ? 0.10 : 0.05)) return fumble(c, hitters);   // 10% and 5% (user, v1.30)
+    const first = !c.hitBefore, fumP = hitters.some(h => h.dive) ? 0.10 : 0.05;   // 10% and 5% (user, v1.30), first contact only
     // a diver doesn't grapple: he's at the runner's feet and trips him, so the runner slows and falls by himself (user, v0.40)
     const holders = hitters.filter(h => !h.dive);
-    if (!holders.length){   // tripped by a dive: he goes down right there, straight into the 0.4 s fall (user, v0.41)
-      const inOwnEZ = (c.x-goalX(1-T))*dirT <= 0;
-      if (T === G.off) return inOwnEZ ? endPlay('SAFETY') : endPlay('DOWN', {x:c.x, sack: c===G.qb && G.mode==='pass'});
-      return endPlay('INTDOWN', {x: inOwnEZ ? null : c.x});
+    if (!holders.length){   // tripped by a dive: the fumble roll stays at the contact (user, v1.50); the play stays live while he falls (0.4 s) and he's down when he lands
+      if (first && rnd() < fumP) return fumble(c, hitters);
+      c.hitBefore = true; c.tripT = 0.4; c.tripSack = c === G.qb && G.mode === 'pass'; c.grappled = true; c.vx = c.vy = 0; return;
     }
-    G.grapple = {t:0, c, tacklers:holders, sack: c===G.qb && G.mode==='pass'};
+    c.hitBefore = true;
+    G.grapple = {t:0, c, tacklers:holders, sack: c===G.qb && G.mode==='pass', fum: first ? fumP : 0};   // a regular tackle's fumble is rolled when he hits the ground, at the end of the grapple (user, v1.50)
     c.grappled = true; for (const h of holders) h.grappled = true;
   }
 }
@@ -1575,12 +1576,25 @@ function grappleStep(dt){
   if ((c.x-goalX(T))*dirT >= 0){ G.grapple = null; return endPlay('TD', {team:T}); }
   g.t += dt;
   if (g.t < 0.3) return;
-  G.grapple = null; G.downTacklers = g.tacklers;   // the tacklers go down with him (user, v1.05), falling onto him
-  for (const h of g.tacklers){ h.facing = Math.sign(c.x - h.x) || -dirT; h.vx = h.vy = 0; }
+  G.grapple = null;
+  if (g.fum && rnd() < g.fum){ c.grappled = false; for (const h of g.tacklers){ h.grappled = false; h.fallT = 0.4; h.backFall = false; h.vx = h.vy = 0; } return fumble(c, g.tacklers); }   // knocked loose as he hits the ground (user, v1.50)
+  goDownWith(c, g.tacklers);
   const inOwnEZ = (c.x-goalX(1-T))*dirT <= 0;
   if (T === G.off) return inOwnEZ ? endPlay('SAFETY') : endPlay('DOWN', {x:c.x, sack: g.sack});
   return endPlay('INTDOWN', {x: inOwnEZ ? null : c.x});
 }
+/* (user, v1.05; v1.50) the tacklers go down with him, falling onto him: the ones holding him, and anyone else on the other team
+   touching him when he hits the ground */
+function goDownWith(c, holders){ const T = G.ballTeam, dirT = dirOf(T);
+  const touch = G.all.filter(o => o.team !== T && !holders.includes(o) && !o.dive && !(o.downT > 0) && !(o.fallT > 0) && dist(o, c) < TACKLE);
+  G.downTacklers = [...holders, ...touch];
+  for (const h of G.downTacklers){ h.facing = Math.sign(c.x - h.x) || -dirT; h.vx = h.vy = 0; } }
+/* a dive trip (user, v1.50): he's falling for 0.4 s with the play still live, then he's down where he lands */
+function tripStep(c, dt){ c.vx = c.vy = 0; c.tripT -= dt; if (c.tripT > 0) return;
+  c.tripT = 0; c.grappled = false; goDownWith(c, []);
+  const T = G.ballTeam, dirT = dirOf(T), inOwnEZ = (c.x-goalX(1-T))*dirT <= 0;
+  if (T === G.off) return inOwnEZ ? endPlay('SAFETY') : endPlay('DOWN', {x:c.x, sack: c.tripSack});
+  return endPlay('INTDOWN', {x: inOwnEZ ? null : c.x}); }
 // ---------- fumbles (user, v0.60) ----------
 /* A dive that makes the tackle (first contact) knocks the ball loose 15% of the time (v0.92). It bounces 2 or 3 times (random),
    1.5 yards each in a random direction, 0.4 s per bounce. The first player to touch it, in the air or on the ground,
@@ -1797,8 +1811,11 @@ function tdLive(dt){
   const nextChaser = () => { let best = null, bd = 1e9;
     for (const o of G.all){ if (o.team === T || isHuman(o.team) || G.tdTried.has(o) || o.downT > 0 || o.fallT > 0) continue; const k = dist(o,S); if (k < bd){ bd = k; best = o; } }
     if (best) G.tdTried.add(best); return best || false; };
-  if (G.tdChaser === null && isHuman(T)){ G.tdTried = new Set(); G.tdChaser = nextChaser(); }
-  if (G.tdChaser === false && G.tdDiver && !G.tdDiver.dive){ G.tdDiver = null; if (!G.tdKnocked) G.tdChaser = nextChaser(); }   // he missed: the next man goes
+  /* (user, v1.50) one chaser at the score, and one more joins every 1.5 s until the spike. A chaser who misses gets up and keeps
+     chasing and diving. They stop once your scorer is knocked down or at the spike. */
+  if (G.tdChaser === null && isHuman(T)){ G.tdTried = new Set(); const f = nextChaser(); G.tdChaser = f ? [f] : []; G.tdNextAdd = 1.5; }
+  if (Array.isArray(G.tdChaser) && !G.tdKnocked) while (G.t >= G.tdNextAdd && G.tdNextAdd < TD_CELEB){ const n = nextChaser(); if (n) G.tdChaser.push(n); G.tdNextAdd += 1.5; }
+  const isChaser = p => Array.isArray(G.tdChaser) && G.tdChaser.includes(p) && !G.tdKnocked && G.t < TD_CELEB;
   if (flopMode() && input.btnEdge){ const f = flopReady();
     if (f){ me.flopper = true; me.humanFlop = true; me.nextBack = null; me.vx = me.vy = 0; me.facing = f.back ? -f.s : f.s;
       me.flop = {t:0, T:FLOP_T, back:f.back, s:f.s, lvl:null, sx:me.x, sy:me.y, tx:f.tx, ty:f.ty}; } }
@@ -1808,7 +1825,7 @@ function tdLive(dt){
   /* (user, v1.44) a chaser (the computer's, or your defender) throws aside any of the scorer's teammates he touches on the way:
      0.25 s after contact (the chaser slowed 10% meanwhile) the teammate is thrown 2 yd to the side of the chaser's path to the
      scorer, the side he was on, and goes down like a knockdown (0.4 s down, 0.5 s to get up). Any of them, any number of times. */
-  const chasers = [G.tdChaser, (me && me.team !== T) ? me : null].filter(c => c && !c.dive && !(c.downT > 0) && !(c.fallT > 0));
+  const chasers = [...(Array.isArray(G.tdChaser) ? G.tdChaser.filter(isChaser) : []), (me && me.team !== T) ? me : null].filter(c => c && !c.dive && !(c.downT > 0) && !(c.fallT > 0));
   for (const c of chasers) for (const m of G.all){
     if (m.team !== T || m === S || m.dive || m.downT > 0 || m.fallT > 0 || m.flop || m.throwT > 0 || dist(m, c) >= TACKLE) continue;
     m.throwT = 0.25; m.throwBy = c; }
@@ -1822,12 +1839,12 @@ function tdLive(dt){
     if (p.dive || p.downT > 0 || p.fallT > 0 || p.flopper || p.flop) continue;
     const spd = TD_SPD()*(crowded(p) || G.all.some(m => m.throwBy === p && m.throwT > 0) ? 0.9 : 1);   // 10% slower among the scorer's teammates (user, v1.36; was 25%), and while throwing one aside (v1.44)
     if (p === me){ if (!(p === S && spiking)) humanMove(p, spd, dt); else p.vx = p.vy = 0; }
-    else if (p === G.tdChaser){
+    else if (isChaser(p)){
       if (S.fallT > 0 || S.downT > 0){ p.vx = p.vy = 0; }
       else { let hit = diveHit(p.x, p.y, S, 0, SPD.dive);
         if (hit && !clearDive(p, S.x + (S.vx||0)*hit.t, S.y + (S.vy||0)*hit.t)) hit = null;   /* (user, v1.44) he doesn't dive if one of the scorer's teammates is in the way */
         if (hit){ const vx = S.x + (S.vx||0)*hit.t - p.x, vy = S.y + (S.vy||0)*hit.t - p.y, n = Math.hypot(vx,vy) || 1;
-          p.proneUp = false; p.dive = {t:0, vx:vx/n*SPD.dive, vy:vy/n*SPD.dive}; if (vx) p.facing = Math.sign(vx); p.tdVx = p.tdVy = 0; G.tdChaser = false; G.tdDiver = p; }   // one dive each
+          p.proneUp = false; p.dive = {t:0, vx:vx/n*SPD.dive, vy:vy/n*SPD.dive}; if (vx) p.facing = Math.sign(vx); p.tdVx = p.tdVy = 0; }   // misses get up and keep going (v1.50)
         else moveToward(p, S, spd, dt); }
     }
     else if (G.tdPile && p.team === T && p !== S){   // the pile (user, v1.14): everyone on the scorer's team goes after the man who knocked him down
@@ -2171,6 +2188,7 @@ function celebrate(p, t){
 function poseFor(p, moving, spd){
   const b = G.ball, ph = p.anim || 0, k = clamp01(spd/3.2);
   const run = (lean) => runPose(p.back ? -ph : ph, Math.max(0.35, k), lean);
+  if (p.tripT > 0) return tackleFall(1 - p.tripT/0.4);   // tripped by a dive, falling with the play still live (user, v1.50)
   if (p.grappled && G.phase === 'live') return p === (G.grapple && G.grapple.c)
     ? {...runPose(p.anim||0, 0.35, 0.45), arms:[{u:0.6,e:1.6},{u:0.35,e:2.0}]}           // carrier straining forward
     : {lean:0.85, hip:0.42, legs:[{t:0.5,k:1.0},{t:-0.2,k:0.6}], arms:[{u:1.5,e:0.6},{u:1.3,e:0.8}]};   // tackler wrapped up
