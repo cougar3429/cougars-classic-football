@@ -133,7 +133,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.53</small>
+    <small id="ver">Version 1.54</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -1368,6 +1368,9 @@ function airStep(dt){
   }
   if (f >= 1) endPlay('INC', {text:'INCOMPLETE'});
 }
+/* (user, v1.54) is defender o between receiver w and the ball? The ball comes along the line from where it was thrown to where it
+   lands; o is between if he's on the thrower's side of w along that line. */
+function between(o, w){ const b = G.ball, ux = b.tx - b.sx, uy = b.ty - b.sy, n = Math.hypot(ux, uy) || 1; return ((o.x - w.x)*ux + (o.y - w.y)*uy)/n < -0.15; }   // at least 0.15 yd (5 in) closer to the thrower than the receiver
 function resolveShot(p, pt){
   const behind = (pt.x - G.los)*G.d < 0;
   /* covered (user, v0.86): when the ball gets there, if a defender is within 0.6 yards of the targeted receiver
@@ -1379,11 +1382,12 @@ function resolveShot(p, pt){
     const r = rnd();
     if (r < 0.05){ doCatch(w); sfx('tackle'); return endPlay('DOWN', {x:w.x, sack:false}); }
     if (r < 0.75) return endPlay('INC', {text:'BROKEN UP'});
-    return doIntercept(nearestOf(cov, w));
+    const can = cov.filter(o => between(o, w));   // (user, v1.54) only a defender between the receiver and the ball can intercept; otherwise it's broken up
+    return can.length ? doIntercept(nearestOf(can, w)) : endPlay('INC', {text:'BROKEN UP'});
   }
   /* not covered: whoever gets to the ball first has it, 100% (a defender with no receiver near intercepts),
      except that a defender behind the line bats it down (user, v0.66) */
-  if (p.team === G.def) return behind ? endPlay('INC', {text:'BATTED DOWN'}) : doIntercept(p);
+  if (p.team === G.def) return behind ? endPlay('INC', {text:'BATTED DOWN'}) : (w && !between(p, w)) ? endPlay('INC', {text:'BROKEN UP'}) : doIntercept(p);
   return doCatch(p);
 }
 function doCatch(p){
