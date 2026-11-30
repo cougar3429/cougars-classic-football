@@ -133,7 +133,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.48</small>
+    <small id="ver">Version 1.49</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -1832,7 +1832,7 @@ function tdLive(dt){
     }
     else if (G.tdPile && p.team === T && p !== S){   // the pile (user, v1.14): everyone on the scorer's team goes after the man who knocked him down
       const K = G.tdPile, kUp = K.piled || pileOpen(K), hit = kUp && diveHit(p.x, p.y, K, 0, SPD.dive);   /* (user, v1.44) no pile-on until he's back up: they run to him but don't dive */
-      if (hit){ const vx = K.x - p.x, vy = K.y - p.y, n = Math.hypot(vx,vy) || 1; p.proneUp = false; p.dive = {t:0, vx:vx/n*SPD.dive, vy:vy/n*SPD.dive}; if (vx) p.facing = Math.sign(vx); p.pileDive = true; }
+      if (hit){ const vx = K.x + (K.vx||0)*hit.t - p.x, vy = K.y + (K.vy||0)*hit.t - p.y, n = Math.hypot(vx,vy) || 1; p.proneUp = false; p.dive = {t:0, vx:vx/n*SPD.dive, vy:vy/n*SPD.dive}; if (vx) p.facing = Math.sign(vx); p.pileDive = true; }   // v1.49 fix: aimed where he'll be, as predicted, not where he is
       else moveToward(p, K, spd, dt); }
     else if (p.team === T && p !== S){ const k = dist(p,S) || 1; if (k > 1.25){ moveToward(p, {x:S.x - (S.x-p.x)/k*1.2, y:S.y - (S.y-p.y)/k*1.2}, TD_SPD(), dt); } else { p.vx = p.vy = 0; p.tdArrived = true; } }   // he got to the scorer: hands up and held (user, v1.11)
     else {   // slows to a stop over about a second
