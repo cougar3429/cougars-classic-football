@@ -133,7 +133,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.51</small>
+    <small id="ver">Version 1.52</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -1803,7 +1803,7 @@ function tdLive(dt){
   /* (user, v1.24) the man who knocked the scorer down and was never caught: when the celebration ends, a big crowd reaction for
      his team (cheers if it's the home team, boos if not) and an automatic "HA-ha!" with his hands up */
   /* (user, v1.38) the knocker's reward: 7 s loose after his knockdown; the celebration ends 5 s after he gets it, or 5 s after the pile catches him */
-  if (G.tdPile && G.tdPile.piled && G.celebEnd == null) G.celebEnd = G.t + 5;
+  if (G.tdPile && G.tdPile.piled && G.celebEnd == null) G.celebEnd = G.t + 6;   // 6 s of pile-on (user, v1.52; was 5)
   if (G.tdKnocked && !G.tdPile && G.celebEnd == null) G.celebEnd = G.t + 5;   // safety: knocked down with no knocker to chase
   if (G.tdPile && !G.tdEscaped && G.knockT != null && G.t >= G.knockT + TD_CELEB && !G.tdPile.piled){ G.tdEscaped = true; G.celebEnd = G.t + 5; crowdCut(G.tdCrowd); G.tdCrowd = crowdReact(G.tdPile.team, true, false); sayVictory(); G.victoryEnd = G.t + (sayVictory.len || 1.6); G.tdPile.hahaT = HAHA_T; G.tdPile.bubbleT = Infinity; }   /* (user, v1.37) the bubble stays up for the rest of the celebration */   // the escape reward also shows a HA-HA! bubble (user, v1.33)
   /* (user, v1.21) the computer always goes after your scorer (was 65%): its closest man dives at him once; if he misses, the
@@ -2554,6 +2554,10 @@ function draw(){
   ctx.imageSmoothingEnabled = false;
   if (!G){ view.left = 49; ctx.fillStyle = C.hud; ctx.fillRect(0, 0, W, HUD_H); drawField(); return; }
   view.left = clamp(G.camX - VIEW_YDS/2, -1, FL + 1 - VIEW_YDS);
+  /* (user, v1.52) once the man who knocked your scorer down is pinned, the field zooms in 2x centered on him until the celebration ends */
+  const zk = G.phase === 'dead' && G.tdBy && G.tdPile && G.tdPile.piled ? G.tdPile : null;
+  if (zk){ ctx.fillStyle = C.dark; ctx.fillRect(0, HUD_H, W, H-HUD_H); ctx.save(); ctx.beginPath(); ctx.rect(0, HUD_H, W, H-HUD_H); ctx.clip();
+    ctx.translate(W/2, FIELD_TOP + FIELD_PX/2); ctx.scale(2, 2); ctx.translate(-X(zk.x), -(Y(zk.y) - FIG*0.3)); }
   drawField();
   if (G.phase !== 'gameover'){
     const fd = G.los + G.d*G.toGo;
@@ -2571,7 +2575,7 @@ function draw(){
   let visitTarget = null;
   if (G.phase==='routes' && G.waiting && isHuman(G.off)) visitTarget = G.wrs[G.visit];
   if (G.phase==='guess' && G.waiting && isHuman(G.def)) visitTarget = G.dbs[G.visit];
-  if (G.phase !== 'gameover') drawDownBox();
+  if (G.phase !== 'gameover' && !zk) drawDownBox();
   const showKeys = G.phase === 'presnap' || G.phase === 'live';
   if (showKeys) drawThrowBadges(0);
   const caughtOrPicked = G.mode === 'loose' || G.mode === 'run' && G.ball.state === 'held' && G.ball.carrier !== G.qb;   // gone after a catch or interception (user, v0.25)
@@ -2605,6 +2609,7 @@ function draw(){
     ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
   if (G.phase !== 'gameover') drawBall();
   if (showKeys) drawThrowBadges(1);
+  if (zk) ctx.restore();
   drawHUD();
   /* on-field prompts removed (user, v0.61). Messages show over the scoreboard for a moment instead of across the field. */
   if (G.banner){
