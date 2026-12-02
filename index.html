@@ -133,7 +133,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.59</small>
+    <small id="ver">Version 1.60</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -983,7 +983,7 @@ function predict(w, T){
    'run' (someone is running with it: QB past the line, a receiver after a catch, or a defender after an interception) */
 function snap(){
   const d = G.d;
-  G.phase = 'live'; G.mode = 'pass'; G.tapNoDir = false; G.liveT = 0; G.aimArmed = false; G.ctl = null; G.ballTeam = G.off; G.stats.plays++;
+  G.phase = 'live'; G.mode = 'pass'; G.tapNoDir = false; G.liveT = 0; G.fdSounded = false; G.aimArmed = false; G.ctl = null; G.ballTeam = G.off; G.stats.plays++;
   G.cq = {think:0, scramble:false};
   G.fumText = null; G.wrAsg = null; G.wrAsgC = null; musicStop(); chantTick(false);
   for (const p of G.all){ p.tripT = 0; p.fallT = 0; p.pickT = 0; p.hitBefore = false; p.proneUp = false; p.dvRolled = false; p.slowT = 0; p.imm = new Map(); p.dive = null; p.downT = 0; p.timm = new Map(); p.spinT = 0; p.behindT = 0; p.boost = false; p.blockedT = 0; p.grappled = false; p.turned = false; p.backFall = false; }
@@ -1516,6 +1516,9 @@ function doBlocks(){
   }
 }
 function sim(dt){
+  { const c = G.ball.state === 'held' && G.ball.carrier;   /* (user, v1.60) the brass ta-DAH the moment the offense's ball carrier crosses the yellow first-down line, once per play, both teams */
+    const goalToGo = Math.abs(G.toGo - (goalX(G.off)-G.los)*G.d) < 0.01;   // the yellow line is the goal line: no first down to be had, so no sound (v1.60)
+    if (!G.fdSounded && !goalToGo && c && c.team === G.off && (c.x - (G.los + G.d*G.toGo))*G.d >= 0){ G.fdSounded = true; sfx('firstDown'); } }
   G.liveT += dt; { const c0 = G.clock; G.clock = Math.max(0, G.clock - dt*CLOCK_SCALE); if (c0 > 0 && G.clock <= 0) sfx('buzzer'); }   // the arena buzzer at 0:00 (user, v1.57)
   if (twoMinDue() && G.clock <= 120) G.twoMinPending = true;   // it hit 2:00 during the play: the warning comes when the play ends (user, v1.26)
   if (input.btnUpEdge || !input.btn) G.aimArmed = true;   // the hike press has been let go: the button now throws
@@ -1695,7 +1698,7 @@ function spotText(){
 }
 function advanceDowns(gain){
   G.toGo -= gain;
-  if (G.toGo <= 0.01){ setFirstDown(); sfx('firstDown'); return 'FIRST DOWN'; }   // brass ta-DAH for every first down, both teams (user, v1.59)
+  if (G.toGo <= 0.01){ setFirstDown(); return 'FIRST DOWN'; }
   G.down++;
   if (G.down > 4){ changePoss(1-G.off, G.los); return 'TURNOVER ON DOWNS'; }
   return '';
