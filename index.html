@@ -133,7 +133,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.58</small>
+    <small id="ver">Version 1.59</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -424,6 +424,12 @@ const SFX = {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t+0.02); g.gain.setValueAtTime(0.35, t+0.62); g.gain.exponentialRampToValueAtTime(0.0001, t+0.75);
     o.connect(ws); o2.connect(ws); ws.connect(g); g.connect(FX); [o,o2,lfo].forEach(x => { x.start(t); x.stop(t+0.8); });
     const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000; noiseThrough(t, 0.7, hp, 0.08, 0.02);
+  },
+  firstDown(){   /* the brass "ta-DAH" (user's pick, v1.59), as on the test page */
+    const b = (tt, f, d) => { const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, tt); lp.frequency.linearRampToValueAtTime(2600, tt+0.05); lp.connect(FX);
+      const g = AC.createGain(); g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(0.14, tt+0.03); g.gain.setValueAtTime(0.14, tt+d-0.06); g.gain.exponentialRampToValueAtTime(0.0001, tt+d); g.connect(lp);
+      [f, f*1.005, f*0.995].forEach(fr => { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; o.connect(g); o.start(tt); o.stop(tt+d+0.02); }); };
+    const t = AC.currentTime + 0.01; b(t, 392, 0.13); b(t+0.14, 523, 0.36);
   },
   buzzer(){   /* the arena buzzer when the clock hits 0:00 (user's pick, v1.57): one long, flat stadium buzz, 1.2 s, as on the test page */
     const t = AC.currentTime + 0.01, dur = 1.2, g = AC.createGain(), f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2200; f.Q.value = 0.7;
@@ -1689,7 +1695,7 @@ function spotText(){
 }
 function advanceDowns(gain){
   G.toGo -= gain;
-  if (G.toGo <= 0.01){ setFirstDown(); return 'FIRST DOWN'; }
+  if (G.toGo <= 0.01){ setFirstDown(); sfx('firstDown'); return 'FIRST DOWN'; }   // brass ta-DAH for every first down, both teams (user, v1.59)
   G.down++;
   if (G.down > 4){ changePoss(1-G.off, G.los); return 'TURNOVER ON DOWNS'; }
   return '';
@@ -2344,7 +2350,7 @@ function drawAthlete(p, x, y, dirX, pose, T){
   const L1 = 0.25*S, L2 = 0.25*S, hip = {x:0, y:-pose.hip*S};
   const up = {x:Math.sin(pose.lean), y:-Math.cos(pose.lean)}, n = {x:Math.cos(pose.lean), y:Math.sin(pose.lean)};
   const P = (o, ux, nx) => ({x:o.x + up.x*ux*S + n.x*nx*S, y:o.y + up.y*ux*S + n.y*nx*S});
-  const sh = P(hip, 0.31, 0.02), head = P(hip, 0.45, 0.035);
+  const sh = P(hip, 0.31, 0.02), head = P(hip, 0.45 - 0.03*(pose.headLift || 0), 0.035 + 0.14*(pose.headLift || 0));   // headLift: the head comes forward off the ground (user, v1.59)
   const legPts = l => { const knee = {x:hip.x+Math.sin(l.t)*L1, y:hip.y+Math.cos(l.t)*L1};
     const a2 = l.t - l.k, ank = {x:knee.x+Math.sin(a2)*L2, y:knee.y+Math.cos(a2)*L2}; return {knee, ank, a2}; };
   const armPts = a => { const el = {x:sh.x+Math.sin(a.u)*0.17*S, y:sh.y+Math.cos(a.u)*0.17*S};
@@ -2452,7 +2458,7 @@ function drawPlayer(p, mark){
     pile = {H: h0 + (h1 - h0)*a + FIG*0.5*4*a*(1-a), rot: F.s*flat*e, dirX: F.back ? -F.s : F.s, pose: F.back ? BACK : FRONT}; }   // up to waist height and down onto the stack
   else if (p.piled && G.tdPile === p && !p.dive && !(p.fallT > 0)){   /* (user, v1.57) the pinned man lies on his back, centered under the pile. When someone lands on him, his legs, arms and head come up a little for a moment. */
     const k = p.hitT > 0 ? Math.sin(Math.PI*(1 - p.hitT/0.35)) : 0, s = p.lieS || 1;
-    pile = {H: LIE_H, rot: s*flat, dirX: -s, pose: {lean:0, hip:0.5, headTilt:0.6*k, legs:[{t:-0.05 + 0.75*k, k:0.15 + 0.5*k},{t:0.05 + 0.6*k, k:0.15 + 0.6*k}], arms:[{u:0.15 + 0.7*k, e:0.25 + 0.3*k},{u:0.08 + 0.6*k, e:0.3 + 0.3*k}]}}; }
+    pile = {H: LIE_H, rot: s*flat, dirX: -s, pose: {lean:0, hip:0.5, headTilt:0.6*k, headLift:k, legs:[{t:-0.05 + 0.75*k, k:0.15 + 0.5*k},{t:0.05 + 0.6*k, k:0.15 + 0.6*k}], arms:[{u:0.15 + 0.7*k, e:0.25 + 0.3*k},{u:0.08 + 0.6*k, e:0.3 + 0.3*k}]}}; }
   else if (p.flopper && p.fp === 'lie') pile = {H: layerH(p.stackLvl), rot: p.lieS*flat, dirX: p.fpBack ? -p.lieS : p.lieS, pose: p.fpBack ? BACK : FRONT};
   else if (p.flopper && p.fp === 'roll'){ const k = clamp01((p.fpT||0)/PILE_ROLL), bk = p.fpBack ? k < 0.5 : (k >= 0.33 && k < 0.66);   // a roll: front, back, front (from his back: back, front)
     pile = {H: layerH(-1) + (layerH(p.rollFrom == null ? -1 : p.rollFrom) - layerH(-1))*(1 - k), rot: p.lieS*flat, dirX: bk ? -p.lieS : p.lieS, pose: bk ? BACK : FRONT}; }
@@ -2657,7 +2663,7 @@ function draw(){
   }
   /* (user, v1.43) the version, small in the bottom right corner during play */
   { const v = document.getElementById('ver'); if (v){ ctx.save(); ctx.font = '700 10px Arial,sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
-    ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillText(v.textContent, W - 4, H - 3); ctx.restore(); } }
+    ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillText(v.textContent, W - 44, H - 3);   /* moved in from the corner so rounded phone screens don't cut it off (user, v1.59) */ ctx.restore(); } }
 }
 
 // ---------- screens ----------
