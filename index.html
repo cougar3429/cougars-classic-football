@@ -133,7 +133,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.55</small>
+    <small id="ver">Version 1.58</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -425,6 +425,11 @@ const SFX = {
     o.connect(ws); o2.connect(ws); ws.connect(g); g.connect(FX); [o,o2,lfo].forEach(x => { x.start(t); x.stop(t+0.8); });
     const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000; noiseThrough(t, 0.7, hp, 0.08, 0.02);
   },
+  buzzer(){   /* the arena buzzer when the clock hits 0:00 (user's pick, v1.57): one long, flat stadium buzz, 1.2 s, as on the test page */
+    const t = AC.currentTime + 0.01, dur = 1.2, g = AC.createGain(), f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2200; f.Q.value = 0.7;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t+0.015); g.gain.setValueAtTime(0.16, t+dur-0.04); g.gain.linearRampToValueAtTime(0, t+dur); f.connect(g); g.connect(FX);
+    [220, 223, 330].forEach(fr => { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; o.connect(f); o.start(t); o.stop(t+dur+0.05); });
+  },
   whistle(k){   // referee's pea whistle: the runner is down. k stretches it: 2 = twice as long, for the two-minute warning (user, v1.28)
     k = k || 1; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(), trem = AC.createOscillator(), tg = AC.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(1375, t); trem.frequency.value = 28; tg.gain.value = 60; trem.connect(tg); tg.connect(o.frequency);   // one octave lower (user, v0.75; was 2750 Hz). v0.87 fix: the trill was cut off by a comment, which made it a plain beep
@@ -706,13 +711,20 @@ function sayUgh(){
       const n = AC.createBufferSource(); n.buffer = noiseBuf(dur+0.05); const ng = AC.createGain(); ng.gain.value = breath; n.connect(ng); ins.forEach(x => ng.connect(x)); n.start(t); n.stop(t+dur+0.05); };
     const thud = (t, peak) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(50, t+0.12);
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t+0.005); g.gain.exponentialRampToValueAtTime(0.0001, t+0.15); o.connect(g); g.connect(out); o.start(t); o.stop(t+0.16); };
-    const UH = [[640,1,6],[1190,0.6,8],[2400,0.3,10]], r5 = Math.floor(Math.random()*5), pick = r5 === 0 ? 0 : r5 <= 2 ? 1 : r5 - 1;   // long Ugh twice as likely as each of the others: 40% long, 20% short, 20% Oof, 20% Hnngh (user, v1.39)
+    const UH = [[640,1,6],[1190,0.6,8],[2400,0.3,10]], r8 = Math.floor(Math.random()*8), pick = r8 === 0 ? 0 : r8 <= 2 ? 1 : r8 - 1;   // long Ugh twice as likely as each of the others (user, v1.39): 25% long, 12.5% each short, Oof, Hnngh, deep OOOF (v1.56), big man HUNH (v1.57) and long OOOOH (v1.58)
     if (pick < 2){ const long = pick === 1, dur = long ? 0.45 : 0.25, f = long ? 130 + Math.random()*50 : 150 + Math.random()*60, drop = long ? 0.6 : 0.75, vDur = dur/2;   // "Ugh!"
       grunt(t0, {dur, vDur, f0:f, drop, peak: long ? 0.32 : 0.35, voice:1, breath:0.25, fm:UH});
       grunt(t0, {dur, vDur, f0:f, drop, peak: long ? 0.22 : 0.25, voice:0.22, breath:0.9, fm:UH, q:0.67}); thud(t0, 0.5); }
     else if (pick === 2){ const f = 170 + Math.random()*60;   // "OOF!"
       grunt(t0, {dur:0.2, vDur:0.09, f0:f, drop:0.7, peak:0.45, voice:0.7, breath:0.7, fm:[[320,1,5],[870,0.5,7],[2300,0.15,10]]});
       grunt(t0+0.1, {dur:0.12, f0:f, drop:1, peak:0.075, voice:0, breath:1, fm:[[1200,1,1.5],[3000,0.4,2]]}); thud(t0, 0.55); }
+    else if (pick === 4){ const f = 78 + Math.random()*18;   /* the heavy "OOOF!" with the wind knocked out (user's pick, v1.56), as on the test page */
+      const OO = [[340,1,5],[760,0.55,7],[2300,0.12,10],[170,0.5,4]];
+      grunt(t0, {dur:0.6, vDur:0.38, f0:f, drop:0.72, peak:0.5, voice:0.9, breath:0.5, fm:OO}); grunt(t0+0.25, {dur:0.35, f0:f, drop:1, peak:0.08, voice:0, breath:1, fm:[[900,1,1.5],[2600,0.4,2]]}); thud(t0, 0.6); }
+    else if (pick === 6){ const f = 115 + Math.random()*20;   /* the long "OOOOH" groan (user's pick, v1.58), as on the test page */
+      grunt(t0, {dur:0.9, vDur:0.85, f0:f*1.05, drop:0.7, peak:0.45, voice:1, breath:0.3, fm:[[310,1,6],[820,0.45,8],[2250,0.12,10],[150,0.5,4]]}); thud(t0, 0.5); }
+    else if (pick === 5){ const f = 80 + Math.random()*16;   /* big man "HUNH!" (user's pick, v1.57), as on the round-two test page */
+      grunt(t0, {dur:0.55, vDur:0.2, f0:f, drop:0.65, peak:0.5, voice:1, breath:0.3, fm:[[420,1,6],[900,0.5,8],[2200,0.2,10],[150,0.6,4]]}); grunt(t0+0.15, {dur:0.4, f0:f, drop:1, peak:0.07, voice:0, breath:1, fm:[[700,1,1.5],[2200,0.3,2]]}); thud(t0, 0.65); }
     else { const f = 190 + Math.random()*60;   // "HNNGH!"
       grunt(t0, {dur:0.25, vDur:0.2, f0:f, drop:0.85, peak:0.35, voice:0.9, breath:0.35, fm:[[260,1,6],[1000,0.25,8],[2600,0.5,9]], q:1.3}); thud(t0, 0.45); }
   } catch (e) {}
@@ -1498,7 +1510,7 @@ function doBlocks(){
   }
 }
 function sim(dt){
-  G.liveT += dt; G.clock = Math.max(0, G.clock - dt*CLOCK_SCALE);
+  G.liveT += dt; { const c0 = G.clock; G.clock = Math.max(0, G.clock - dt*CLOCK_SCALE); if (c0 > 0 && G.clock <= 0) sfx('buzzer'); }   // the arena buzzer at 0:00 (user, v1.57)
   if (twoMinDue() && G.clock <= 120) G.twoMinPending = true;   // it hit 2:00 during the play: the warning comes when the play ends (user, v1.26)
   if (input.btnUpEdge || !input.btn) G.aimArmed = true;   // the hike press has been let go: the button now throws
   { const h = held();   // first input after the change, a direction pressed or already held, or the button: you take over (v0.67/v0.68)
@@ -1803,7 +1815,7 @@ function clearDive(p, tx, ty){ const T = G.tdBy.team, dx = tx - p.x, dy = ty - p
 function pileOpen(K){ return !(K.dive || K.downT > 0 || K.fallT > 0) && !(G.freezeUntil > G.t); }   // and nobody can start a pile dive during the 0.25 s freeze (v1.48)
 function tdLive(dt){
   const S = G.tdBy, T = S.team, me = G.tdCtl, spiking = G.t >= TD_CELEB && !G.tdKnocked && !(G.ball && G.ball.thud);   /* (user, v1.42) he stands still only for the spike itself, until the ball hits and the boom; then he can run around again */
-  for (const p of G.all){ if (p.hahaT > 0) p.hahaT -= dt; if (p.bubbleT > 0) p.bubbleT -= dt; }
+  for (const p of G.all){ if (p.hahaT > 0) p.hahaT -= dt; if (p.bubbleT > 0) p.bubbleT -= dt; if (p.hitT > 0) p.hitT -= dt; }
   /* (user, v1.24) the man who knocked the scorer down and was never caught: when the celebration ends, a big crowd reaction for
      his team (cheers if it's the home team, boos if not) and an automatic "HA-ha!" with his hands up */
   /* (user, v1.38) the knocker's reward: 7 s loose after his knockdown; the celebration ends 5 s after he gets it, or 5 s after the pile catches him */
@@ -1819,7 +1831,7 @@ function tdLive(dt){
      chasing and diving. They stop once your scorer is knocked down or at the spike. */
   /* (user, v1.55) the same when the computer scores: you chase with your defender, and your teammates join one more every second.
      The computer's scorer tries to get away on half its touchdowns. */
-  if (G.tdChaser === null){ G.tdTried = new Set(); const f = isHuman(T) ? nextChaser() : null; G.tdChaser = f ? [f] : []; G.tdNextAdd = 1; G.tdEvade = !isHuman(T) && rnd() < 0.5; }
+  if (G.tdChaser === null){ G.tdTried = new Set(); const f = isHuman(T) ? nextChaser() : null; G.tdChaser = f ? [f] : []; G.tdNextAdd = isHuman(T) ? 1 : 2;   /* when the computer scores, your first teammate joins at 2 s, then one more every second (user, v1.56) */ G.tdEvade = !isHuman(T) && rnd() < 0.5; }
   if (Array.isArray(G.tdChaser) && !G.tdKnocked) while (G.t >= G.tdNextAdd && G.tdNextAdd < TD_CELEB){ const n = nextChaser(); if (n) G.tdChaser.push(n); G.tdNextAdd += 1; }
   const isChaser = p => Array.isArray(G.tdChaser) && G.tdChaser.includes(p) && !G.tdKnocked && G.t < TD_CELEB;
   if (flopMode() && input.btnEdge){ const f = flopReady();
@@ -1836,14 +1848,17 @@ function tdLive(dt){
     if (m.team !== T || m === S || m.dive || m.downT > 0 || m.fallT > 0 || m.flop || m.throwT > 0 || dist(m, c) >= TACKLE) continue;
     m.throwT = 0.5; m.throwBy = c; }   // (user, v1.51) he fights through for 0.5 s, then throws him
   for (const m of G.all){ if (!(m.throwT > 0)) continue; m.throwT -= dt;
+    { const c = m.throwBy; if (c && !c.dive && m.throwT > 0){ const ax = S.x - c.x, ay = S.y - c.y, n = Math.hypot(ax, ay) || 1;   /* he pushes the blocker along ahead of him (user, v1.56) */
+        m.x = clamp(c.x + ax/n*0.45, 0.2, FL-0.2); m.y = clamp(c.y + ay/n*0.45, 0.9, FW-0.25); m.vx = c.vx; m.vy = c.vy; m.facing = Math.sign(c.x - m.x) || m.facing; } }
     if (m.throwT <= 0){ const c = m.throwBy, ax = S.x - c.x, ay = S.y - c.y, n = Math.hypot(ax, ay) || 1;
       let side = Math.sign(ax*(m.y - c.y) - ay*(m.x - c.x)); if (!side) side = rnd() < 0.5 ? 1 : -1;
       const px = -ay/n*side, py = ax/n*side; m.throwT = 0; m.throwBy = null;
       if (!(m.dive || m.downT > 0 || m.fallT > 0)){ m.fallT = 0.4; m.backFall = true; m.vx = m.vy = 0; m.throwV = {x:px, y:py, left:2}; sfx('tackle'); sayUgh(); }   /* a random grunt every time a blocker is thrown (user, v1.51) */ } }
   const crowded = p => p.team !== T && G.all.some(m => m.team === T && m !== S && !(m.downT > 0) && !(m.fallT > 0) && !m.dive && !m.flop && dist(m, p) < TD_NEAR);
   for (const p of G.all){
-    if (p.dive || p.downT > 0 || p.fallT > 0 || p.flopper || p.flop) continue;
-    const spd = TD_SPD()*(G.all.some(m => m.throwBy === p && m.throwT > 0) ? 0.75 : crowded(p) ? 0.9 : 1);   // 25% slower while fighting through a blocker (user, v1.51)   // 10% slower among the scorer's teammates (user, v1.36; was 25%), and while throwing one aside (v1.44)
+    if (p.dive || p.downT > 0 || p.fallT > 0 || p.flopper || p.flop || (p.throwT > 0 && p.throwBy)) continue;   // a blocker being pushed is moved by the chaser (v1.56)
+    const fight = G.all.find(m => m.throwBy === p && m.throwT > 0);   /* (user, v1.56) fighting through a blocker: 50% speed at contact, rising evenly to 75% at 0.25 s, full speed when he throws him at 0.5 s */
+    const spd = TD_SPD()*(fight ? 0.5 + (0.5 - fight.throwT) : crowded(p) ? 0.9 : 1);   // 10% slower among the scorer's teammates (user, v1.36; was 25%), and while throwing one aside (v1.44)
     if (p === me){ if (!(p === S && spiking)) humanMove(p, spd, dt); else p.vx = p.vy = 0; }
     else if (isChaser(p)){
       if (S.fallT > 0 || S.downT > 0){ p.vx = p.vy = 0; }
@@ -1903,7 +1918,7 @@ function tdLive(dt){
       const a = clamp01((F.t - FLOP_CROUCH)/(F.T - FLOP_CROUCH));
       F.lvl = Math.min(PILE_MAX-1, onStack());   // aims for the top of the stack as it is right now
       p.x = F.sx + (F.tx - F.sx)*a; p.y = F.sy + (F.ty - F.sy)*a;
-      if (F.t >= F.T){ ughMaybe(); p.flop = null; p.fp = 'lie'; p.fpT = 0; p.fpBack = F.back; p.lieS = F.s; p.stackLvl = F.lvl; }
+      if (F.t >= F.T){ ughMaybe(); if (K) K.hitT = 0.35; p.flop = null; p.fp = 'lie'; p.fpT = 0; p.fpBack = F.back; p.lieS = F.s; p.stackLvl = F.lvl; }
       continue; }
     p.fpT = (p.fpT || 0) + dt;
     if (p.fp === 'lie'){ if (p.fpT >= PILE_LIE) rollOff(p); }
@@ -1931,7 +1946,7 @@ function tdLive(dt){
     if (st.length >= PILE_MAX){ st.sort((a,b) => b.fpT - a.fpT); rollOff(st[0]); } }
   for (const p of G.all){
     if (p.spikeDown && !p.dive && !(p.fallT > 0)){ p.downT = p.downMax = 1; p.proneUp = true; p.backFall = true; p.vx = p.vy = 0; }   // flattened by the spike: flat on his back
-    if (p.piled && !p.dive && !(p.fallT > 0)){ p.downT = p.downMax = 1; p.proneUp = false; p.vx = p.vy = 0; } }
+    if (p.piled && !p.dive && !(p.fallT > 0)){ p.downT = p.downMax = 1; p.proneUp = true; p.backFall = true; p.vx = p.vy = 0; if (p.lieS == null) p.lieS = p.facing || 1; } }   // pinned on his back (user, v1.57)
 }
 function hornAllowed(){ return G.phase === 'dead' && G.tdBy && isHuman(G.tdBy.team) && !flopMode(); }
 /* (user, v1.45) your scorer was tackled in the celebration: the button is FLOP. Once the man who tackled you is pinned and you're
@@ -1969,7 +1984,7 @@ function update(dt){
     /* (user, v1.28) the clock stops while the defense picks its route guesses, so the defense can't run the clock out by not
        choosing; it starts again as soon as the guesses are in */
     if (G && G.clockRun && !G.paused && ['formation','hwalk','routes','align','presnap'].includes(G.phase)){
-      const due = twoMinDue(); G.clock = Math.max(0, G.clock - dt*CLOCK_SCALE);
+      const due = twoMinDue(), c0 = G.clock; G.clock = Math.max(0, G.clock - dt*CLOCK_SCALE); if (c0 > 0 && G.clock <= 0) sfx('buzzer');   // the arena buzzer at 0:00 (user, v1.57)
       if (due && G.clock <= 120){ G.clock = 120; G.clockRun = false; G.twoMinDone = true; twoMinWarn(); }   // two-minute warning while they get ready: stops right at 2:00 (user, v1.26)
       else if (G.clock <= 0){ G.clockRun = false; nextPlay(); } }   // time ran out before the snap: the quarter (or the game) ends right there (user, v1.25)
     chantTick(on && !G.paused && (G.down === 3 || G.down === 4) && G.def === G.home && ['formation','hwalk','routes','guess','align','presnap'].includes(G.phase)); }
@@ -2374,7 +2389,7 @@ function drawAthlete(p, x, y, dirX, pose, T){
   // neck + helmet
   limb(sh.x, sh.y, head.x, head.y, 0.07*S, skin);
   const hr = 0.11*S;
-  ctx.save(); ctx.translate(head.x, head.y); ctx.rotate(pose.lean*0.5);
+  ctx.save(); ctx.translate(head.x, head.y); ctx.rotate(pose.lean*0.5 + (pose.headTilt || 0));
   ctx.fillStyle = skin; ctx.beginPath(); ctx.ellipse(hr*0.55, hr*0.25, hr*0.45, hr*0.55, 0, 0, 7); ctx.fill();          // face behind the mask
   ctx.fillStyle = T.helm; ctx.strokeStyle = OUT; ctx.lineWidth = 1.4;
   ctx.beginPath(); ctx.moveTo(hr*0.75, hr*0.1); ctx.arc(0, 0, hr, -0.15, Math.PI*0.72, true); ctx.quadraticCurveTo(-hr*0.2, hr*1.05, hr*0.25, hr*0.75); ctx.lineTo(hr*0.3, hr*0.15); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -2435,6 +2450,9 @@ function drawPlayer(p, mark){
   if (p.flop && p.flop.t >= FLOP_CROUCH){ const F = p.flop, a = clamp01((F.t - FLOP_CROUCH)/(F.T - FLOP_CROUCH));
     const h0 = FIG*0.5, h1 = layerH(F.lvl == null ? 0 : F.lvl), turn = clamp01((a - 0.05)/0.85), e = turn*turn*(3-2*turn);
     pile = {H: h0 + (h1 - h0)*a + FIG*0.5*4*a*(1-a), rot: F.s*flat*e, dirX: F.back ? -F.s : F.s, pose: F.back ? BACK : FRONT}; }   // up to waist height and down onto the stack
+  else if (p.piled && G.tdPile === p && !p.dive && !(p.fallT > 0)){   /* (user, v1.57) the pinned man lies on his back, centered under the pile. When someone lands on him, his legs, arms and head come up a little for a moment. */
+    const k = p.hitT > 0 ? Math.sin(Math.PI*(1 - p.hitT/0.35)) : 0, s = p.lieS || 1;
+    pile = {H: LIE_H, rot: s*flat, dirX: -s, pose: {lean:0, hip:0.5, headTilt:0.6*k, legs:[{t:-0.05 + 0.75*k, k:0.15 + 0.5*k},{t:0.05 + 0.6*k, k:0.15 + 0.6*k}], arms:[{u:0.15 + 0.7*k, e:0.25 + 0.3*k},{u:0.08 + 0.6*k, e:0.3 + 0.3*k}]}}; }
   else if (p.flopper && p.fp === 'lie') pile = {H: layerH(p.stackLvl), rot: p.lieS*flat, dirX: p.fpBack ? -p.lieS : p.lieS, pose: p.fpBack ? BACK : FRONT};
   else if (p.flopper && p.fp === 'roll'){ const k = clamp01((p.fpT||0)/PILE_ROLL), bk = p.fpBack ? k < 0.5 : (k >= 0.33 && k < 0.66);   // a roll: front, back, front (from his back: back, front)
     pile = {H: layerH(-1) + (layerH(p.rollFrom == null ? -1 : p.rollFrom) - layerH(-1))*(1 - k), rot: p.lieS*flat, dirX: bk ? -p.lieS : p.lieS, pose: bk ? BACK : FRONT}; }
