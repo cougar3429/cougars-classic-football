@@ -135,7 +135,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.61</small>
+    <small id="ver">Version 1.62</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -2743,7 +2743,7 @@ $('tosskick').addEventListener('click', () => tossPick(false));
    (Effects volume); the bursts keep going until you leave the screen. */
 let FWK = null;
 function stopFireworks(){ if (FWK){ cancelAnimationFrame(FWK.raf); FWK = null; } $('fwc').style.display = 'none'; }
-function startFireworks(){
+function startFireworks(bursts){   // the night stadium; bursts = true adds the fireworks (user, v1.62)
   const cv = $('fwc'), r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; cv.style.display = 'block';
   const w = cv.width = Math.max(1, Math.round(cv.clientWidth*dpr)), h = cv.height = Math.max(1, Math.round(cv.clientHeight*dpr)), c = cv.getContext('2d');
   const stars = Array.from({length:70}, () => [Math.random()*w, Math.random()*h*0.55, Math.random()*1.5*dpr + 0.5]);
@@ -2758,7 +2758,7 @@ function startFireworks(){
     c.fillStyle = '#0b1328'; c.beginPath(); c.moveTo(0, h); c.lineTo(0, h*0.7); c.quadraticCurveTo(w/2, h*0.52, w, h*0.7); c.lineTo(w, h); c.fill();
     c.fillStyle = '#1f6e3a'; c.beginPath(); c.moveTo(w*0.12, h); c.quadraticCurveTo(w/2, h*0.8, w*0.88, h); c.fill(); };
   const step = () => { const now = performance.now(); sky();
-    if (now >= FWK.next){ const x = w*(0.15 + Math.random()*0.7), y = h*(0.12 + Math.random()*0.3), col = cols[Math.floor(Math.random()*cols.length)];
+    if (bursts && now >= FWK.next){ const x = w*(0.15 + Math.random()*0.7), y = h*(0.12 + Math.random()*0.3), col = cols[Math.floor(Math.random()*cols.length)];
       FWK.bursts.push({x, y, col, t0:now + 500, rise:{x0:x + (Math.random()-0.5)*40*dpr, y0:h*0.75},
         parts:Array.from({length:60}, () => { const a = Math.random()*7, s = (40 + Math.random()*70)*dpr; return [Math.cos(a)*s, Math.sin(a)*s]; })});
       if (FWK.n < 6 && AC) fireworkBoom(AC.currentTime + 0.5); FWK.n++; FWK.next = now + 450 + Math.random()*700; }
@@ -2773,7 +2773,7 @@ function showFinal(){
   $('fh').textContent = a===b ? 'Tie Game' : a>b ? 'You Win!' : 'Final';
   $('fsc').textContent = `${TEAM[0].name} ${a}  –  ${b} ${TEAM[1].name}`;
   $('menu').hidden = true; $('final').hidden = false;
-  stopFireworks(); if (G.home != null && G.score[G.home] > G.score[1-G.home]) startFireworks();   // the home team won (user, v1.61)
+  stopFireworks(); startFireworks(G.home != null && G.score[G.home] > G.score[1-G.home]);   // the night stadium every game; fireworks only when the home team won (user, v1.61; v1.62)
 }
 function showQlen(){ [5,10,15].forEach(m => $('q'+m).setAttribute('aria-pressed', QLEN.min === m)); }   // quarter length (user, v1.21)
 [5,10,15].forEach(m => $('q'+m).addEventListener('click', () => { QLEN.min = m; saveQlen(); showQlen(); }));
