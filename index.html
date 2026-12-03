@@ -54,6 +54,8 @@ body { margin: 0; background: #12301d; color: var(--cream); font-family: var(--f
 /* screens (same look as baseball) */
 .screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(10,22,16,0.86); text-align: center; padding: 16px; box-sizing: border-box; z-index: 5; }
 .screen[hidden] { display: none; }
+#fwc { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; display: none; }
+#final > :not(#fwc) { position: relative; z-index: 1; }   /* fireworks behind the final score (user, v1.61) */
 .screen h1 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 38px; line-height: 1.05; color: var(--gold); -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; text-shadow: 0 4px 0 var(--ink); text-wrap: balance; }
 .screen p { margin: 0; font-size: 14px; color: #cfdccf; max-width: 56ch; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; }
@@ -133,7 +135,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.60</small>
+    <small id="ver">Version 1.61</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -183,6 +185,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
   </section>
 
   <section class="screen" id="final" hidden>
+    <canvas id="fwc" aria-hidden="true"></canvas>
     <h1 id="fh">Final</h1>
     <p id="fsc"></p>
     <div class="frow"><button class="big-btn" id="again" type="button">PLAY AGAIN</button><button class="big-btn alt" id="fmenu" type="button">MAIN MENU</button></div>
@@ -642,6 +645,52 @@ function playRiff(){
 }
 function musicStop(){ try { if (!MUSICNOW) return; const t = AC.currentTime, b = MUSICNOW; MUSICNOW = null;
   b.gain.cancelScheduledValues(t); b.gain.setValueAtTime(b.gain.value, t); b.gain.linearRampToValueAtTime(0, t+0.2); } catch (e) {} }
+/* ---------- stadium atmosphere (user's picks, v1.61) ---------- */
+/* the long crowd "OOOOOH..." that sinks into a groan, 2 s: 14 voices on an "oo" vowel, each a little different */
+function crowdOooh(){
+  try { if (!AC || !CROWD || VOL.crowd <= 0) return null; const t = AC.currentTime + 0.02, dur = 2.0, out = AC.createGain(); out.gain.value = 0.55; out.connect(CROWD);
+    const F = [[380,1,5],[850,0.5,7],[2300,0.1,9]];
+    for (let i = 0; i < 14; i++){ const st = t + Math.random()*0.08, f = 150 + Math.random()*110, o = AC.createOscillator(); o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f*0.85, st); o.frequency.exponentialRampToValueAtTime(f*1.15, st+0.5); o.frequency.exponentialRampToValueAtTime(f*0.65, st+1.9);
+      const g = AC.createGain(); g.gain.setValueAtTime(0.0001, st); g.gain.exponentialRampToValueAtTime(0.05, st + dur*0.25); g.gain.setValueAtTime(0.05, st + dur*0.45); g.gain.exponentialRampToValueAtTime(0.0001, st + dur);
+      F.forEach(([ff, a, q]) => { const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = ff*(0.95+Math.random()*0.1); bp.Q.value = q; const fg = AC.createGain(); fg.gain.value = a; o.connect(bp); bp.connect(fg); fg.connect(g); });
+      g.connect(out); o.start(st); o.stop(st + dur + 0.05); }
+    const n = AC.createBufferSource(); n.buffer = noiseBuf(dur+0.1); const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 0.6;
+    const ng = AC.createGain(); ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(0.05, t + dur*0.3); ng.gain.exponentialRampToValueAtTime(0.0001, t + dur); n.connect(bp); bp.connect(ng); ng.connect(out); n.start(t); n.stop(t+dur+0.1);
+    return out; } catch (e) { return null; } }
+/* the drumline, through the crowd volume: "march" (cadence 1 from the stadium page) or the "battle" cadence (from the drumline page), at random */
+function drumline(){
+  try { if (!AC || !CROWD || VOL.crowd <= 0) return; const t0 = AC.currentTime + 0.05, out = AC.createGain(); out.gain.value = 0.55; out.connect(CROWD);
+    const E = (g, t, pk, a, rel) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(pk, t+a); g.gain.exponentialRampToValueAtTime(0.0001, t+a+rel); };
+    const nz = (t, len, type, f, pk, a, rel) => { const n = AC.createBufferSource(); n.buffer = noiseBuf(len); const fl = AC.createBiquadFilter(); fl.type = type; fl.frequency.value = f; const g = AC.createGain(); E(g, t, pk, a, rel); n.connect(fl); fl.connect(g); g.connect(out); n.start(t); n.stop(t+len); return fl; };
+    const tone = (t, type, f0, f1, ft, pk, a, rel) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t+ft); E(g, t, pk, a, rel); o.connect(g); g.connect(out); o.start(t); o.stop(t+a+rel+0.03); };
+    if (Math.random() < 0.5){   /* march */
+      const kick = (t, pk) => tone(t, 'sine', 120, 45, 0.15, pk, 0.005, 0.3);
+      const sn = (t, pk, len) => { len = len || 0.14; nz(t, len+0.02, 'highpass', 1500, pk, 0.002, len); tone(t, 'triangle', 220, 160, 0.05, pk*0.6, 0.002, 0.08); };
+      const b = 0.3; for (let i = 0; i < 8; i++){ kick(t0 + i*b, 0.7); if (i % 2) sn(t0 + i*b, 0.25); else sn(t0 + i*b + b/2, 0.18); }
+      for (let x = 0; x < 0.35; x += 0.035) sn(t0 + 2.1 + x, 0.22*(0.5 + 0.5*x/0.35), 0.06); kick(t0 + 2.45, 0.8); sn(t0 + 2.45, 0.35, 0.25); return; }
+    /* battle cadence: snares, four tenors, five tuned basses and cymbals */
+    const snare = (t, v, ac) => { const pk = (ac ? 0.5 : 0.28)*v; nz(t, 0.2, 'highpass', 2200, pk, 0.001, 0.11); tone(t, 'triangle', 420, 300, 0.03, pk*0.7, 0.001, 0.05); };
+    const TEN = [380, 300, 235, 185], BAS = [118, 98, 82, 68, 56];
+    const tenor = (t, i) => { const f = TEN[i]; tone(t, 'sine', f*1.25, f, 0.03, 0.33, 0.002, 0.22); const fl = nz(t, 0.05, 'bandpass', f*3, 0.12, 0.001, 0.03); fl.Q.value = 1.5; };
+    const bass = (t, i, v) => { const f = BAS[i]; tone(t, 'sine', f*1.6, f, 0.04, 0.6*(v||1), 0.003, 0.32); nz(t, 0.04, 'lowpass', 1200, 0.15*(v||1), 0.001, 0.02); };
+    const crash = (t, len) => nz(t, len+0.1, 'highpass', 4000, 0.16, 0.003, len);
+    const s = 60/132/4, P = { sn:'f.o.x.ogo.x.r...f.o.x.ogo.x.r...x.x.o.o.x.go.g.oxr...r...f.f.x...', tn:'....1.2.34....4321......1.2.34..1234123412343214......4.3.2.1...',
+      bd:'U...1.2.3.4.5...U...5.4.3.2.1...1.12.2.3.34.4.5.U...U.U.U.UUU...', cy:'C.......c.......C.......c.......c.c.c.c...........C.......C.C...' };
+    [...P.sn].forEach((c, i) => { const t = t0 + i*s; if (c === 'x') snare(t, 1, true); else if (c === 'o') snare(t, 0.8); else if (c === 'g') snare(t, 0.4); else if (c === 'f'){ snare(t-0.025, 0.4); snare(t, 1, true); }
+      else if (c === 'r') for (let x = 0; x < s*4; x += 1/36) snare(t + x, 0.35*(0.5 + 0.7*x/(s*4))); });
+    [...P.tn].forEach((c, i) => { if (c >= '1' && c <= '4') tenor(t0 + i*s, +c - 1); });
+    [...P.bd].forEach((c, i) => { if (c >= '1' && c <= '5') bass(t0 + i*s, +c - 1); else if (c === 'U') for (let k = 0; k < 5; k++) bass(t0 + i*s, k, 0.66); });
+    [...P.cy].forEach((c, i) => { if (c === 'C') crash(t0 + i*s, 1.2); else if (c === 'c') crash(t0 + i*s, 0.12); });
+  } catch (e) {} }
+/* fireworks over the stadium when the home team wins: launch whistles, booms and crackle (Effects volume) */
+function fireworkBoom(t){ try { if (!AC || !FX || VOL.fx <= 0) return;
+    const l = AC.createOscillator(), lg = AC.createGain(); l.type = 'sine'; l.frequency.setValueAtTime(900, t-0.5); l.frequency.exponentialRampToValueAtTime(2200, t); lg.gain.setValueAtTime(0.0001, t-0.5); lg.gain.exponentialRampToValueAtTime(0.04, t-0.45); lg.gain.exponentialRampToValueAtTime(0.0001, t); l.connect(lg); lg.connect(FX); l.start(t-0.5); l.stop(t+0.02);
+    const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(35, t+0.6); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t+0.008); g.gain.exponentialRampToValueAtTime(0.0001, t+0.9); o.connect(g); g.connect(FX); o.start(t); o.stop(t+0.95);
+    const n = AC.createBufferSource(); n.buffer = noiseBuf(0.6); const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; const ng = AC.createGain(); ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(0.3, t+0.005); ng.gain.exponentialRampToValueAtTime(0.0001, t+0.5); n.connect(lp); lp.connect(ng); ng.connect(FX); n.start(t); n.stop(t+0.6);
+    for (let i = 0; i < 45; i++){ const st = t + 0.15 + Math.random()*0.9, c = AC.createBufferSource(); c.buffer = noiseBuf(0.02); const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2500; const cg = AC.createGain();
+      cg.gain.setValueAtTime(0.0001, st); cg.gain.exponentialRampToValueAtTime(0.12*Math.random()+0.03, st+0.001); cg.gain.exponentialRampToValueAtTime(0.0001, st+0.02); c.connect(hp); hp.connect(cg); cg.connect(FX); c.start(st); c.stop(st+0.03); }
+  } catch (e) {} }
 function crowdReact(team, big, fd){   // home team's good play: cheers; visitors' good play: boos (user, v0.61). Returns its bus.
   if (team == null || !G || G.home == null) return null; return team === G.home ? crowdCheer(big, fd) : crowdBoo(big, fd); }
 function crowdCut(bus){ try { if (!bus || !AC) return; const t = AC.currentTime; bus.gain.cancelScheduledValues(t); bus.gain.setValueAtTime(bus.gain.value, t); bus.gain.linearRampToValueAtTime(0, t+0.3); } catch (e) {} }
@@ -830,7 +879,7 @@ function newGame(){
 }
 function setFirstDown(){ G.down = 1; const d = dirOf(G.poss);
   G.toGo = Math.min(10, (goalX(G.poss)-G.los)*d); }
-function changePoss(team, x){ G.poss = team; G.los = x; setFirstDown(); }
+function changePoss(team, x){ G.poss = team; G.los = x; setFirstDown(); G.driveN = (G.driveN || 0) + 1; }   // every new drive is counted, for the drumline (v1.61)
 
 function startHuddle(){
   const off = G.poss, def = 1-off, d = dirOf(off);
@@ -1585,9 +1634,9 @@ function sim(dt){
     const holders = hitters.filter(h => !h.dive);
     if (!holders.length){   // tripped by a dive: the fumble roll stays at the contact (user, v1.50); the play stays live while he falls (0.4 s) and he's down when he lands
       if (first && rnd() < fumP) return fumble(c, hitters);
-      c.hitBefore = true; c.tripT = 0.4; c.tripSack = c === G.qb && G.mode === 'pass'; c.grappled = true; c.vx = c.vy = 0; return;
+      c.hitBefore = true; G.diveTackle = true; c.tripT = 0.4; c.tripSack = c === G.qb && G.mode === 'pass'; c.grappled = true; c.vx = c.vy = 0; return;
     }
-    c.hitBefore = true;
+    c.hitBefore = true; G.diveTackle = hitters.some(h => h.dive);
     G.grapple = {t:0, c, tacklers:holders, sack: c===G.qb && G.mode==='pass', fum: first ? fumP : 0};   // a regular tackle's fumble is rolled when he hits the ground, at the end of the grapple (user, v1.50)
     c.grappled = true; for (const h of holders) h.grappled = true;
   }
@@ -1723,7 +1772,11 @@ function endPlay(type, info){
      reaction (user, v1.12 for 4th down; 3rd down added v1.16) */
   const fourthStop = (G.down === 3 || G.down === 4) && (type === 'INC' || (type === 'DOWN' && !fd));
   if (fourthStop) good = def;
-  G.tdCrowd = crowdReact(good, type === 'TD', fd || fourthStop || (type === 'DOWN' && !!info.sack));   // every first down (user, v1.05) and every sack (user, v1.07): a 4 s cheer or boo
+  /* (user, v1.61) the home team tackled within 3 yd of scoring: the long "OOOOH" instead of the cheer or boo */
+  const nearGoal = type === 'DOWN' && !info.sack && off === G.home && info.x != null && (goalX(off) - info.x)*d <= 3;
+  G.tdCrowd = nearGoal ? crowdOooh() : crowdReact(good, type === 'TD', fd || fourthStop || (type === 'DOWN' && !!info.sack));
+  if (!nearGoal && G.diveTackle && type === 'DOWN' && Math.random() < 0.2) crowdOooh();   /* 20% of dive tackles get the long OOOH too (user, v1.61) */
+  G.diveTackle = false;   // every first down (user, v1.05) and every sack (user, v1.07): a 4 s cheer or boo
   if (!DEMO && Math.random() < 0.25) playRiff();   // stadium music on about 1 in 4 dead balls
   switch(type){
     case 'TD': { const T = info.team; G.score[T] += 7; G.stats.td[T]++; if (T === def) G.stats.pick6++;
@@ -1897,7 +1950,7 @@ function tdLive(dt){
     for (const p of G.all){ if (p.team !== T || p.dive || p.fallT > 0 || p.downT > 0 || dist(p,d) >= TACKLE) continue;
       if (p !== S){ d.dive = null; d.downT = d.downMax = DIVE_UP; d.vx = d.vy = 0; sfx('slide'); break; }   /* (user, v1.28) the scorer's teammates are a wall: the dive stops at the first one it reaches, and he stays standing */
       p.fallT = 0.4; p.backFall = true; p.vx = p.vy = 0; sfx('tackle');
-      if (p === S && !G.tdKnocked && G.t < TD_CELEB){ G.tdKnocked = true; G.knockT = G.t; crowdCut(G.tdCrowd); G.tdCrowd = crowdReact(G.home === T ? 1-T : G.home, false, true);
+      if (p === S && !G.tdKnocked && G.t < TD_CELEB){ G.tdKnocked = true; G.knockT = G.t; crowdCut(G.tdCrowd); G.tdCrowd = crowdReact(G.home === T ? 1-T : G.home, G.home === T, true);   /* the home scorer knocked down: the long boo, the touchdown-length one (user, v1.61) */
         sayHaha(); d.hahaT = HAHA_T;   /* (user, v1.34) the first dive that knocks the scorer down gets an automatic HA-ha, whoever made it */
         if (G.ball.state === 'held' && G.ball.carrier === S){ G.ball = {state:'fall', x:S.x, y:S.y, H0:0.9, t0:G.t || 0, dir:S.facing || 1}; G.armsUp = false; G.tdPile = d; } } } }
   /* the man who stopped the spike stays down for the rest of the celebration, and so does everyone who piles on him */
@@ -1992,6 +2045,8 @@ function update(dt){
     /* the clock runs at play speed while the teams get ready, after a play that didn't stop it (user, v1.21) */
     /* (user, v1.28) the clock stops while the defense picks its route guesses, so the defense can't run the clock out by not
        choosing; it starts again as soon as the guesses are in */
+    /* (user, v1.61) the drumline plays when the home team gets the ball: before the first play of each new home drive */
+    if (G && G.phase === 'formation' && !G.paused && G.drumDrive !== (G.driveN || 0)){ G.drumDrive = G.driveN || 0; if (G.poss === G.home) drumline(); }
     if (G && G.clockRun && !G.paused && ['formation','hwalk','routes','align','presnap'].includes(G.phase)){
       const due = twoMinDue(), c0 = G.clock; G.clock = Math.max(0, G.clock - dt*CLOCK_SCALE); if (c0 > 0 && G.clock <= 0) sfx('buzzer');   // the arena buzzer at 0:00 (user, v1.57)
       if (due && G.clock <= 120){ G.clock = 120; G.clockRun = false; G.twoMinDone = true; twoMinWarn(); }   // two-minute warning while they get ready: stops right at 2:00 (user, v1.26)
@@ -2684,11 +2739,41 @@ function showToss(){ $('toss').hidden = false; }
 function tossPick(receiveIt){ $('toss').hidden = true; if (!G) return; G.paused = false; const me = isHuman(0) ? 0 : 1; beginOT(receiveIt ? me : 1-me); }
 $('tossrecv').addEventListener('click', () => tossPick(true));
 $('tosskick').addEventListener('click', () => tossPick(false));
+/* (user, v1.61) when the home team wins: fireworks over a night stadium behind the final score. Sound for the first few bursts
+   (Effects volume); the bursts keep going until you leave the screen. */
+let FWK = null;
+function stopFireworks(){ if (FWK){ cancelAnimationFrame(FWK.raf); FWK = null; } $('fwc').style.display = 'none'; }
+function startFireworks(){
+  const cv = $('fwc'), r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; cv.style.display = 'block';
+  const w = cv.width = Math.max(1, Math.round(cv.clientWidth*dpr)), h = cv.height = Math.max(1, Math.round(cv.clientHeight*dpr)), c = cv.getContext('2d');
+  const stars = Array.from({length:70}, () => [Math.random()*w, Math.random()*h*0.55, Math.random()*1.5*dpr + 0.5]);
+  const cols = ['#ffd23f', '#ff5a5a', '#6fd3ff', '#9bff7a', '#ff9df2', '#ffffff'];
+  FWK = {bursts:[], next:performance.now() + 300, n:0, raf:0};
+  const sky = () => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#050a1e'); g.addColorStop(0.7, '#122046'); g.addColorStop(1, '#1d2d55'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#fff'; for (const [x, y, s] of stars){ c.globalAlpha = 0.5 + 0.5*Math.sin(performance.now()/500 + x); c.fillRect(x, y, s, s); } c.globalAlpha = 1;
+    /* the stadium: light towers with glowing lights, the stands' silhouette and a glimpse of the lit field */
+    for (const tx of [0.08, 0.92]){ const x = tx*w, top = h*0.38; c.fillStyle = '#0a1024'; c.fillRect(x - 3*dpr, top, 6*dpr, h - top);
+      const gl = c.createRadialGradient(x, top, 0, x, top, 90*dpr); gl.addColorStop(0, 'rgba(255,250,220,0.55)'); gl.addColorStop(1, 'rgba(255,250,220,0)'); c.fillStyle = gl; c.fillRect(x - 90*dpr, top - 90*dpr, 180*dpr, 180*dpr);
+      c.fillStyle = '#fff8d8'; for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) c.fillRect(x - 14*dpr + i*10*dpr, top - 10*dpr + j*7*dpr, 7*dpr, 5*dpr); }
+    c.fillStyle = '#0b1328'; c.beginPath(); c.moveTo(0, h); c.lineTo(0, h*0.7); c.quadraticCurveTo(w/2, h*0.52, w, h*0.7); c.lineTo(w, h); c.fill();
+    c.fillStyle = '#1f6e3a'; c.beginPath(); c.moveTo(w*0.12, h); c.quadraticCurveTo(w/2, h*0.8, w*0.88, h); c.fill(); };
+  const step = () => { const now = performance.now(); sky();
+    if (now >= FWK.next){ const x = w*(0.15 + Math.random()*0.7), y = h*(0.12 + Math.random()*0.3), col = cols[Math.floor(Math.random()*cols.length)];
+      FWK.bursts.push({x, y, col, t0:now + 500, rise:{x0:x + (Math.random()-0.5)*40*dpr, y0:h*0.75},
+        parts:Array.from({length:60}, () => { const a = Math.random()*7, s = (40 + Math.random()*70)*dpr; return [Math.cos(a)*s, Math.sin(a)*s]; })});
+      if (FWK.n < 6 && AC) fireworkBoom(AC.currentTime + 0.5); FWK.n++; FWK.next = now + 450 + Math.random()*700; }
+    FWK.bursts = FWK.bursts.filter(b => now - b.t0 < 1800);
+    for (const b of FWK.bursts){ const t = (now - b.t0)/1000;
+      if (t < 0){ const k = 1 + t/0.5; c.fillStyle = '#ffe9a8'; c.fillRect(b.rise.x0 + (b.x - b.rise.x0)*k, b.rise.y0 + (b.y - b.rise.y0)*k, 2*dpr, 4*dpr); continue; }
+      c.globalAlpha = Math.max(0, 1 - t/1.8); c.fillStyle = b.col; for (const [vx, vy] of b.parts) c.fillRect(b.x + vx*t, b.y + vy*t + 30*dpr*t*t, 3*dpr, 3*dpr); c.globalAlpha = 1; }
+    FWK.raf = requestAnimationFrame(step); };
+  step(); }
 function showFinal(){
   const [a,b] = G.score;
   $('fh').textContent = a===b ? 'Tie Game' : a>b ? 'You Win!' : 'Final';
   $('fsc').textContent = `${TEAM[0].name} ${a}  –  ${b} ${TEAM[1].name}`;
   $('menu').hidden = true; $('final').hidden = false;
+  stopFireworks(); if (G.home != null && G.score[G.home] > G.score[1-G.home]) startFireworks();   // the home team won (user, v1.61)
 }
 function showQlen(){ [5,10,15].forEach(m => $('q'+m).setAttribute('aria-pressed', QLEN.min === m)); }   // quarter length (user, v1.21)
 [5,10,15].forEach(m => $('q'+m).addEventListener('click', () => { QLEN.min = m; saveQlen(); showQlen(); }));
@@ -2709,8 +2794,8 @@ $('jhome').addEventListener('click', () => { JERSEY.side = 'home'; if (G) applyL
 $('jaway').addEventListener('click', () => { JERSEY.side = 'away'; if (G) applyLooks(); });
 $('qno').addEventListener('click', () => { $('quit').hidden = true; if (G) G.paused = false; $('menu').blur(); });
 $('qyes').addEventListener('click', toTitle);
-$('again').addEventListener('click', () => { audioOn(); startGame(); });
-$('fmenu').addEventListener('click', toTitle);
+$('again').addEventListener('click', () => { stopFireworks(); audioOn(); startGame(); });
+$('fmenu').addEventListener('click', () => { stopFireworks(); toTitle(); });
 
 // volume sliders (title screen and in-game menu), saved on this phone
 function syncVol(){ document.querySelectorAll('.vfx').forEach(r => r.value = Math.round(VOL.fx*100)); document.querySelectorAll('.vvoice').forEach(r => r.value = Math.round(VOL.voice*100));
