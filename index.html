@@ -135,7 +135,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.62</small>
+    <small id="ver">Version 1.63</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -427,6 +427,14 @@ const SFX = {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t+0.02); g.gain.setValueAtTime(0.35, t+0.62); g.gain.exponentialRampToValueAtTime(0.0001, t+0.75);
     o.connect(ws); o2.connect(ws); ws.connect(g); g.connect(FX); [o,o2,lfo].forEach(x => { x.start(t); x.stop(t+0.8); });
     const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000; noiseThrough(t, 0.7, hp, 0.08, 0.02);
+  },
+  safety(){   /* the brass stinger and cymbal for a safety (user's pick, v1.63), as on the test page */
+    const br = (tt, f, d, pk) => { const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, tt); lp.frequency.linearRampToValueAtTime(2600, tt+0.05); lp.connect(FX);
+      const g = AC.createGain(); g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(pk, tt+0.03); g.gain.setValueAtTime(pk, tt+d-0.06); g.gain.exponentialRampToValueAtTime(0.0001, tt+d); g.connect(lp);
+      [f, f*1.005, f*0.995].forEach(fr => { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; o.connect(g); o.start(tt); o.stop(tt+d+0.02); }); };
+    const t = AC.currentTime + 0.01; [392, 494, 587].forEach(f => br(t, f, 0.12, 0.12)); [523, 659, 784].forEach(f => br(t+0.18, f, 0.7, 0.12));
+    const n = AC.createBufferSource(); n.buffer = noiseBuf(1.0); const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 4000; const cg = AC.createGain();
+    cg.gain.setValueAtTime(0.0001, t+0.18); cg.gain.exponentialRampToValueAtTime(0.18, t+0.183); cg.gain.exponentialRampToValueAtTime(0.0001, t+1.08); n.connect(hp); hp.connect(cg); cg.connect(FX); n.start(t+0.18); n.stop(t+1.2);
   },
   firstDown(){   /* the brass "ta-DAH" (user's pick, v1.59), as on the test page */
     const b = (tt, f, d) => { const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, tt); lp.frequency.linearRampToValueAtTime(2600, tt+0.05); lp.connect(FX);
@@ -1032,7 +1040,7 @@ function predict(w, T){
    'run' (someone is running with it: QB past the line, a receiver after a catch, or a defender after an interception) */
 function snap(){
   const d = G.d;
-  G.phase = 'live'; G.mode = 'pass'; G.tapNoDir = false; G.liveT = 0; G.fdSounded = false; G.aimArmed = false; G.ctl = null; G.ballTeam = G.off; G.stats.plays++;
+  G.phase = 'live'; G.mode = 'pass'; G.tapNoDir = false; G.liveT = 0; G.fdSounded = false; G.wasInt = false; G.aimArmed = false; G.ctl = null; G.ballTeam = G.off; G.stats.plays++;
   G.cq = {think:0, scramble:false};
   G.fumText = null; G.wrAsg = null; G.wrAsgC = null; musicStop(); chantTick(false);
   for (const p of G.all){ p.tripT = 0; p.fallT = 0; p.pickT = 0; p.hitBefore = false; p.proneUp = false; p.dvRolled = false; p.slowT = 0; p.imm = new Map(); p.dive = null; p.downT = 0; p.timm = new Map(); p.spinT = 0; p.behindT = 0; p.boost = false; p.blockedT = 0; p.grappled = false; p.turned = false; p.backFall = false; }
@@ -1464,6 +1472,8 @@ function doCatch(p){
 }
 function doIntercept(p){
   sfx('turnover');   // (user, v1.16)
+  /* (user, v1.63) the crowd reacts the moment it's picked off: a cheer (4 s) if the home team intercepted, the long OOOH if the visitors did */
+  if (G.home != null){ G.tdCrowd = G.def === G.home ? crowdReact(G.home, false, true) : crowdOooh(); } G.wasInt = true;
   G.ball = {state:'held', carrier:p}; G.mode = 'run'; G.ballTeam = G.def; G.stats.int++;
   banner('INTERCEPTED!', '', 1.1);
   if (isHuman(G.def)) G.ctl = {p, pending:true};
@@ -1722,6 +1732,9 @@ function looseStep(dt){
   const R = first.team;
   if (R === G.def && G.fumBy === G.off) G.fumText = true;
   if (R !== G.fumBy) sfx('turnover');   // the other team recovered it (user, v1.16)
+  /* (user, v1.63) the defense recovers the offense's fumble: the same crowd as an interception. Right away a cheer (4 s) if the home
+     team got it, the long OOOH if the visitors did; at the end of the return a cheer, or the long boo. */
+  if (R === G.def && G.fumBy === G.off && !G.wasInt){ if (G.home != null) G.tdCrowd = R === G.home ? crowdReact(G.home, false, true) : crowdOooh(); G.wasInt = true; }
   G.ball = {state:'held', carrier:first}; G.ballTeam = R; G.mode = 'run'; first.pickT = 0.3; first.stopped = true;
   if (isHuman(R)) G.ctl = {p:first, pending: !isCtl(first)};
   else { const hum = 1-R; if (isHuman(hum) && !(G.ctl && !G.ctl.pending && G.ctl.p.team === hum)) G.ctl = {p: nearestOf(G.all.filter(p => p.team === hum), first), pending:true}; }
@@ -1774,14 +1787,15 @@ function endPlay(type, info){
   if (fourthStop) good = def;
   /* (user, v1.61) the home team tackled within 3 yd of scoring: the long "OOOOH" instead of the cheer or boo */
   const nearGoal = type === 'DOWN' && !info.sack && off === G.home && info.x != null && (goalX(off) - info.x)*d <= 3;
-  G.tdCrowd = nearGoal ? crowdOooh() : crowdReact(good, type === 'TD', fd || fourthStop || (type === 'DOWN' && !!info.sack));
+  const intEnd = type === 'INTDOWN' && G.wasInt && !info.text; G.wasInt = false;   /* (user, v1.63) the end of an interception return: a cheer for the home team's pick, the long boo for the visitors' */
+  G.tdCrowd = nearGoal ? crowdOooh() : intEnd ? crowdReact(def, def !== G.home, false) : crowdReact(good, type === 'TD' || type === 'SAFETY', fd || fourthStop || (type === 'DOWN' && !!info.sack));
   if (!nearGoal && G.diveTackle && type === 'DOWN' && Math.random() < 0.2) crowdOooh();   /* 20% of dive tackles get the long OOOH too (user, v1.61) */
   G.diveTackle = false;   // every first down (user, v1.05) and every sack (user, v1.07): a 4 s cheer or boo
   if (!DEMO && Math.random() < 0.25) playRiff();   // stadium music on about 1 in 4 dead balls
   switch(type){
     case 'TD': { const T = info.team; G.score[T] += 7; G.stats.td[T]++; if (T === def) G.stats.pick6++;
       text = 'TOUCHDOWN!'; sub = TEAM[T].name+' +7'; scored = true; G.lastScorer = T; changePoss(1-T, own35(1-T)); break; }
-    case 'SAFETY': G.stats.safety++; G.score[def] += 2; text = 'SAFETY!'; sub = TEAM[def].name+' +2'; scored = true; G.lastScorer = def;
+    case 'SAFETY': sfx('safety'); G.stats.safety++; G.score[def] += 2; text = 'SAFETY!'; sub = TEAM[def].name+' +2'; scored = true; G.lastScorer = def;
       changePoss(def, own35(def)); break;
     case 'POSS': text = info.text; sub = 'TOUCHBACK'; changePoss(info.team, own20(info.team)); break;
     case 'INTDOWN': { text = info.text || (G.fumText ? 'FUMBLE RECOVERED' : 'INTERCEPTED!');
