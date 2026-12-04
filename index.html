@@ -54,11 +54,11 @@ body { margin: 0; background: #12301d; color: var(--cream); font-family: var(--f
 /* screens (same look as baseball) */
 .screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(10,22,16,0.86); text-align: center; padding: 16px; box-sizing: border-box; z-index: 5; }
 .screen[hidden] { display: none; }
-#stats { gap: 10px; overflow-y: auto; }
+#stats { gap: 8px; overflow-y: auto; }
 .sttrow { display: flex; gap: 22px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
 #stats h1 { font-size: 28px; }
-.stt { border-collapse: collapse; font-family: var(--font-display); color: #fbeee0; font-size: 15px; }
-.stt th, .stt td { padding: 2px 9px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.12); }
+.stt { border-collapse: collapse; font-family: var(--font-display); color: #fbeee0; font-size: 14px; }
+.stt th, .stt td { padding: 1px 9px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.12); }
 .stt th { color: var(--gold); font-weight: 400; }
 .stt td:first-child, .stt th:first-child { text-align: left; }
 #fwc { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; display: none; }
@@ -144,7 +144,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.72</small>
+    <small id="ver">Version 1.73</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -913,7 +913,7 @@ function newGame(){
   applyLooks();
   G = {score:[0,0], quarter:1, clock:quarterSec(), flip:false, poss: DEMO ? (rnd()<.5?0:1) : (OPEN.kick ? 1 : 0), phase:'formation', t:0,
        camX:60, banner:null, stats:{plays:0,int:0,inc:0,sack:0,td:[0,0],comp:0,pick6:0,qbrun:0,blocks:0,safety:0},
-       ts:[0,1].map(() => ({q:[0,0,0,0,0], pass:0, rush:0, comp:0, att:0, to:0, ret:0, sack:0, broken:0, ptd:0, rtd:0, dtd:0}))};   // per-team game stats for the stats screen (user, v1.64); q[4] is overtime
+       ts:[0,1].map(() => ({q:[0,0,0,0,0], pass:0, rush:0, comp:0, att:0, to:0, ret:0, sack:0, broken:0, ptd:0, rtd:0, dtd:0, top:0}))};   // per-team game stats for the stats screen (user, v1.64); q[4] is overtime
   G.home = DEMO ? 0 : (SIDE.home ? HUMAN : CPU);   // whose crowd it is (user, v0.61)
   G.firstPoss = G.poss; G.los = own35(G.poss); setFirstDown();
   startHuddle(); G.camX = G.los; banner(TEAM[G.poss].name+' BALL FIRST');
@@ -1611,7 +1611,7 @@ function sim(dt){
   { const c = G.ball.state === 'held' && G.ball.carrier;   /* (user, v1.60) the brass ta-DAH the moment the offense's ball carrier crosses the yellow first-down line, once per play, both teams */
     const goalToGo = Math.abs(G.toGo - (goalX(G.off)-G.los)*G.d) < 0.01;   // the yellow line is the goal line: no first down to be had, so no sound (v1.60)
     if (!G.fdSounded && !goalToGo && c && c.team === G.off && (c.x - (G.los + G.d*G.toGo))*G.d >= 0){ G.fdSounded = true; sfx('firstDown'); } }
-  G.liveT += dt; { const c0 = G.clock; G.clock = Math.max(0, G.clock - dt*CLOCK_SCALE); if (c0 > 0 && G.clock <= 0) sfx('buzzer'); }   // the arena buzzer at 0:00 (user, v1.57)
+  G.liveT += dt; { const c0 = G.clock; G.clock = Math.max(0, G.clock - dt*CLOCK_SCALE); if (c0 > 0 && G.clock <= 0) sfx('buzzer'); topAdd(G.ballTeam != null ? G.ballTeam : G.off, c0 - G.clock); }   // the arena buzzer at 0:00 (user, v1.57)
   if (twoMinDue() && G.clock <= 120) G.twoMinPending = true;   // it hit 2:00 during the play: the warning comes when the play ends (user, v1.26)
   if (input.btnUpEdge || !input.btn) G.aimArmed = true;   // the hike press has been let go: the button now throws
   { const h = held();   // first input after the change, a direction pressed or already held, or the button: you take over (v0.67/v0.68)
@@ -1879,6 +1879,8 @@ function playStats(type, info, bc){ if (!G.ts) return; const off = G.off, def = 
   if ((type === 'DOWN' || (type === 'TD' && info.team === off)) && endX != null){ const g = (endX - G.los)*d; if (G.complete || info.sack) T.pass += g; else T.rush += g; } }
 /* the two-minute warning (user, v1.26), NFL style: in the 2nd and 4th quarters, and in the 2nd, 4th, ... overtime periods. The
    clock stops at the first dead ball at or under 2:00, and starts again at the snap. */
+/* time of possession: game-clock time that runs off while a team has the ball (after a turnover, the return counts for the team that got it) (user, v1.73) */
+function topAdd(t, sec){ if (G.ts && t != null && sec > 0) G.ts[t].top += sec; }
 function twoMinDue(){ return G.quarter % 2 === 0 && !G.twoMinDone && G.clock > 0; }
 function twoMinWarn(){ G.twoMinShow = false; banner('TWO MINUTE WARNING', '', 2.2); sfx('whistle', 2); G.bandCount = ['formation','hwalk','routes','guess','align','presnap'].includes(G.phase) ? 0 : -1; setTimeout(() => drumline(3), 1200); }   /* the drumline plays the double-time drive after every two-minute warning, starting as the 1.1 s whistle ends (user, v1.69) */
 function nextPlay(){
@@ -2125,7 +2127,7 @@ function update(dt){
           if (G.bandCount >= 3 && !chant && !twoMinSoon) drumline(); else G.bandCount++; } } }
     if (G && G.clockRun && !G.paused && ['formation','hwalk','routes','align','presnap'].includes(G.phase)){
       /* (user, v1.65) play clock: at most PLAY_CLOCK game seconds run off while a team gets ready; then the game clock stops until the snap (both teams) */
-      const due = twoMinDue(), c0 = G.clock, run = Math.min(dt*CLOCK_SCALE, Math.max(0, PLAY_CLOCK - (G.prepUsed || 0))); G.prepUsed = (G.prepUsed || 0) + run; G.clock = Math.max(0, G.clock - run); if (c0 > 0 && G.clock <= 0) sfx('buzzer');   // the arena buzzer at 0:00 (user, v1.57)
+      const due = twoMinDue(), c0 = G.clock, run = Math.min(dt*CLOCK_SCALE, Math.max(0, PLAY_CLOCK - (G.prepUsed || 0))); G.prepUsed = (G.prepUsed || 0) + run; G.clock = Math.max(0, G.clock - run); topAdd(G.off, c0 - G.clock); if (c0 > 0 && G.clock <= 0) sfx('buzzer');   // the arena buzzer at 0:00 (user, v1.57)
       if (due && G.clock <= 120){ G.clock = 120; G.clockRun = false; G.twoMinDone = true; twoMinWarn(); }   // two-minute warning while they get ready: stops right at 2:00 (user, v1.26)
       else if (G.clock <= 0){ G.clockRun = false; nextPlay(); } }   // time ran out before the snap: the quarter (or the game) ends right there (user, v1.25)
     chantTick(on && !G.paused && (G.down === 3 || G.down === 4) && G.def === G.home && ['formation','hwalk','routes','guess','align','presnap'].includes(G.phase)); }
@@ -2854,7 +2856,8 @@ function showStats(from){ statsFrom = from; const ts = G.ts, ot = G.quarter > 4 
   const r = (label, f) => `<tr><td>${label}</td><td>${f(ts[0])}</td><td>${f(ts[1])}</td></tr>`, y = v => Math.round(v);
   $('st').innerHTML = `<tr><th></th><th>${n[0]}</th><th>${n[1]}</th></tr>` + r('Total yards', t => y(t.pass + t.rush)) + r('Passing yards', t => y(t.pass)) + r('Rushing yards', t => y(t.rush))
     + r('Completions', t => `${t.comp} of ${t.att}`) + r('Turnovers', t => t.to) + r('Return yards', t => y(t.ret)) + r('Sacks', t => t.sack) + r('Broken tackles', t => t.broken)
-    + r('Passing TDs', t => t.ptd) + r('Rushing TDs', t => t.rtd) + r('Defensive TDs', t => t.dtd);   /* (user, v1.65) */
+    + r('Passing TDs', t => t.ptd) + r('Rushing TDs', t => t.rtd) + r('Defensive TDs', t => t.dtd)
+    + r('Time of possession', t => { const v = Math.round(t.top); return Math.floor(v/60) + ':' + String(v%60).padStart(2, '0'); });   /* (user, v1.73) */   /* (user, v1.65) */
   $('sh').textContent = from ? 'Game Stats' : 'Halftime'; $('sback').hidden = !from; $('shalf').hidden = !!from;
   if (from) $(from).hidden = true; $('stats').hidden = false; }
 $('sback').addEventListener('click', () => { $('stats').hidden = true; if (statsFrom) $(statsFrom).hidden = false; });
