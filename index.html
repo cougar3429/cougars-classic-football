@@ -144,7 +144,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.69</small>
+    <small id="ver">Version 1.70</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -1669,7 +1669,7 @@ function sim(dt){
     sfx('tackle');
     /* a dive that's the first contact on the runner this play (alone or at the same moment as others) forces a fumble 15% of the time (user, v0.92; was 20%) */
     /* first contact this play: a dive knocks it loose 12% of the time, a regular tackle 6% (user, v1.05), sacks included */
-    const first = !c.hitBefore, fumP = hitters.some(h => h.dive) ? 0.10 : 0.05;   // 10% and 5% (user, v1.30), first contact only
+    const first = !c.hitBefore, fumP = hitters.some(h => h.dive) ? 0.06 : 0.04;   /* 6% and 4% (user, v1.70; was 10% and 5%), first contact only */
     // a diver doesn't grapple: he's at the runner's feet and trips him, so the runner slows and falls by himself (user, v0.40)
     const holders = hitters.filter(h => !h.dive);
     if (!holders.length){   // tripped by a dive: the fumble roll stays at the contact (user, v1.50); the play stays live while he falls (0.4 s) and he's down when he lands
