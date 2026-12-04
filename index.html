@@ -142,7 +142,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.64</small>
+    <small id="ver">Version 1.65</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -845,7 +845,7 @@ const dirOf = t => (t === 0 ? 1 : -1) * (typeof G !== 'undefined' && G && G.flip
 const goalX = t => dirOf(t) > 0 ? 110 : 10;     // goal line team t attacks
 const own20 = t => dirOf(t) > 0 ? 30 : 90;   // touchbacks on interceptions and fumbles (NFL: the 20)
 const own35 = t => dirOf(t) > 0 ? 45 : 75;   // drives that start in place of a kickoff (NFL kickoff touchback, the 35) (user, v0.91)
-const QUARTER_SEC = 15*60, CLOCK_SCALE = 5;
+const QUARTER_SEC = 15*60, CLOCK_SCALE = 5, PLAY_CLOCK = 40;   /* NFL 40-second play clock (user, v1.65) */
 /* quarter length, picked on the start menu and kept on this phone: 5, 10 or 15 minutes (user, v1.21) */
 const QLEN = {min:15};
 try { const q = +localStorage.getItem('ccf-qlen'); if ([5,10,15].includes(q)) QLEN.min = q; } catch (e) {}
@@ -894,7 +894,7 @@ function newGame(){
   applyLooks();
   G = {score:[0,0], quarter:1, clock:quarterSec(), flip:false, poss: DEMO ? (rnd()<.5?0:1) : (OPEN.kick ? 1 : 0), phase:'formation', t:0,
        camX:60, banner:null, stats:{plays:0,int:0,inc:0,sack:0,td:[0,0],comp:0,pick6:0,qbrun:0,blocks:0,safety:0},
-       ts:[0,1].map(() => ({q:[0,0,0,0,0], pass:0, rush:0, comp:0, att:0, to:0, ret:0, sack:0, broken:0}))};   // per-team game stats for the stats screen (user, v1.64); q[4] is overtime
+       ts:[0,1].map(() => ({q:[0,0,0,0,0], pass:0, rush:0, comp:0, att:0, to:0, ret:0, sack:0, broken:0, ptd:0, rtd:0, dtd:0}))};   // per-team game stats for the stats screen (user, v1.64); q[4] is overtime
   G.home = DEMO ? 0 : (SIDE.home ? HUMAN : CPU);   // whose crowd it is (user, v0.61)
   G.firstPoss = G.poss; G.los = own35(G.poss); setFirstDown();
   startHuddle(); G.camX = G.los; banner(TEAM[G.poss].name+' BALL FIRST');
@@ -1832,6 +1832,7 @@ function endPlay(type, info){
   const clockStops = scored || type === 'INC' || G.poss !== possBefore || G.oob;
   G.oob = false;
   G.clockRun = !clockStops;
+  G.prepUsed = 0;   /* a new play clock after every play (user, v1.65) */
   if (G.twoMinPending){ G.twoMinPending = false; G.twoMinDone = true; G.clockRun = false; G.twoMinShow = true; }   // two-minute warning: the clock stops   // (user, v1.21) if it doesn't stop, the clock runs while the teams get ready for the next snap
   /* overtime (NFL playoff rules, user v0.91): a defensive score on the first possession wins it; otherwise the game
      ends as soon as the second team's possession is over and someone is ahead (sudden death after that) */
@@ -1849,6 +1850,7 @@ function endPlay(type, info){
    count against passing, NFL style). Rushing yards: every other run. A fumble the defense recovers counts the yards to where the
    ball came out. Return yards: from where the defense got the ball to where the return ended. */
 function playStats(type, info, bc){ if (!G.ts) return; const off = G.off, def = G.def, d = G.d, T = G.ts[off];
+  if (type === 'TD'){ if (info.team === def) G.ts[def].dtd++; else if (G.complete) T.ptd++; else T.rtd++; }   /* touchdowns: passing, rushing, defensive (user, v1.65) */
   const endX = type === 'TD' ? goalX(info.team) : info.x != null ? clamp(info.x, 10, 110) : null;
   if (type === 'DOWN' && info.sack) G.ts[def].sack++;
   if (G.retFrom != null){   // the defense had the ball: the offense's yards up to the turnover, then the return
@@ -2090,7 +2092,8 @@ function update(dt){
     /* (user, v1.61) the drumline plays when the home team gets the ball: before the first play of each new home drive */
     if (G && G.phase === 'formation' && !G.paused && G.drumDrive !== (G.driveN || 0)){ G.drumDrive = G.driveN || 0; if (G.poss === G.home) drumline(); }
     if (G && G.clockRun && !G.paused && ['formation','hwalk','routes','align','presnap'].includes(G.phase)){
-      const due = twoMinDue(), c0 = G.clock; G.clock = Math.max(0, G.clock - dt*CLOCK_SCALE); if (c0 > 0 && G.clock <= 0) sfx('buzzer');   // the arena buzzer at 0:00 (user, v1.57)
+      /* (user, v1.65) play clock: at most PLAY_CLOCK game seconds run off while a team gets ready; then the game clock stops until the snap (both teams) */
+      const due = twoMinDue(), c0 = G.clock, run = Math.min(dt*CLOCK_SCALE, Math.max(0, PLAY_CLOCK - (G.prepUsed || 0))); G.prepUsed = (G.prepUsed || 0) + run; G.clock = Math.max(0, G.clock - run); if (c0 > 0 && G.clock <= 0) sfx('buzzer');   // the arena buzzer at 0:00 (user, v1.57)
       if (due && G.clock <= 120){ G.clock = 120; G.clockRun = false; G.twoMinDone = true; twoMinWarn(); }   // two-minute warning while they get ready: stops right at 2:00 (user, v1.26)
       else if (G.clock <= 0){ G.clockRun = false; nextPlay(); } }   // time ran out before the snap: the quarter (or the game) ends right there (user, v1.25)
     chantTick(on && !G.paused && (G.down === 3 || G.down === 4) && G.def === G.home && ['formation','hwalk','routes','guess','align','presnap'].includes(G.phase)); }
@@ -2817,7 +2820,8 @@ function showStats(from){ statsFrom = from; const ts = G.ts, ot = G.quarter > 4 
   $('sq').innerHTML = '<tr>' + qh.map(h => `<th>${h}</th>`).join('') + '</tr>' + [0,1].map(t => '<tr><td>' + n[t] + '</td>' + ts[t].q.slice(0, ot ? 5 : 4).map(v => `<td>${v}</td>`).join('') + `<td>${G.score[t]}</td></tr>`).join('');
   const r = (label, f) => `<tr><td>${label}</td><td>${f(ts[0])}</td><td>${f(ts[1])}</td></tr>`, y = v => Math.round(v);
   $('st').innerHTML = `<tr><th></th><th>${n[0]}</th><th>${n[1]}</th></tr>` + r('Total yards', t => y(t.pass + t.rush)) + r('Passing yards', t => y(t.pass)) + r('Rushing yards', t => y(t.rush))
-    + r('Completions', t => `${t.comp} of ${t.att}`) + r('Turnovers', t => t.to) + r('Return yards', t => y(t.ret)) + r('Sacks', t => t.sack) + r('Broken tackles', t => t.broken);
+    + r('Completions', t => `${t.comp} of ${t.att}`) + r('Turnovers', t => t.to) + r('Return yards', t => y(t.ret)) + r('Sacks', t => t.sack) + r('Broken tackles', t => t.broken)
+    + r('Passing TDs', t => t.ptd) + r('Rushing TDs', t => t.rtd) + r('Defensive TDs', t => t.dtd);   /* (user, v1.65) */
   $(from).hidden = true; $('stats').hidden = false; }
 $('sback').addEventListener('click', () => { $('stats').hidden = true; if (statsFrom) $(statsFrom).hidden = false; });
 $('fstats').addEventListener('click', () => showStats('final'));
