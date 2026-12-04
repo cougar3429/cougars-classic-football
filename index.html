@@ -144,7 +144,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.73</small>
+    <small id="ver">Version 1.74</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -1660,13 +1660,13 @@ function sim(dt){
     }
     return;
   }
-  /* tackles (user, v0.25): a 1-on-1 attempt is broken 20% of the time; a dive is never broken. After breaking a man's
+  /* tackles (user, v0.25): a 1-on-1 attempt is broken 15% of the time (v1.74; was 20%); a dive is never broken. After breaking a man's
      tackle, the ball carrier is immune to that man's tackle attempts for 2 seconds — except a dive. Two or more at once: tackled. */
   const hitters = G.all.filter(o => o.team !== T && !(o.blockedT > 0) && !(o.downT > 0) && !(o.fallT > 0) && dist(o,c) < TACKLE &&   // a player engaged in a block can't tackle (user, v0.72); nor one on the ground, like a dive that landed short (user, v1.46)
     (o.dive || !((c.timm.get(o)||0) > 0)));
   if (hitters.length){
     if (hitters.length === 1 && !hitters[0].dive) G.stats.v1 = (G.stats.v1||0) + 1; else G.stats.multi = (G.stats.multi||0) + 1;
-    if (hitters.length === 1 && !hitters[0].dive && rnd() < 0.2){ c.timm.set(hitters[0], 2.0); c.spinT = 0.4; c.hitBefore = true;   // broken tackle: spin move (user, v0.30)
+    if (hitters.length === 1 && !hitters[0].dive && rnd() < 0.15){ c.timm.set(hitters[0], 2.0); c.spinT = 0.4; c.hitBefore = true;   /* broken tackle: spin move (user, v0.30); 15% for every ball carrier (user, v1.74; was 20%) */
       G.stats.broken = (G.stats.broken||0) + 1; G.ts[c.team].broken++; return; }
     // not evaded: the tacklers lock on and grapple him for 0.3 s before he goes down (user, v0.38)
     sfx('tackle');
