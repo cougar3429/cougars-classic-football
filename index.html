@@ -144,7 +144,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.70</small>
+    <small id="ver">Version 1.71</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -188,9 +188,10 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
   </section>
 
   <section class="screen" id="stats" hidden>
-    <h1>Game Stats</h1>
+    <h1 id="sh">Game Stats</h1>
     <div class="sttrow"><table id="sq" class="stt"></table><table id="st" class="stt"></table></div>
     <button class="big-btn" id="sback" type="button">BACK</button>
+    <button class="big-btn" id="shalf" type="button" hidden>START SECOND HALF</button>
   </section>
 
   <section class="screen" id="toss" hidden>
@@ -684,6 +685,7 @@ function crowdOooh(){
     return out; } catch (e) { return null; } }
 /* the drumline, through the crowd volume: "march", the "battle" cadence or the "stick-click groove" (user, v1.69), one in three each */
 function drumline(which){   /* which: 3 = the double-time drive (two-minute warning, user v1.69); none = one of the three at random */
+  if (typeof G !== 'undefined' && G){ G.bandCount = ['formation','hwalk','routes','guess','align','presnap'].includes(G.phase) ? 0 : -1; }   /* between plays: -1, so the next play (the one it plays over) counts as a band play */   /* any band play resets the plays-without-band count (user, v1.71) */
   try { if (!AC || !CROWD || VOL.crowd <= 0) return; const t0 = AC.currentTime + 0.05, out = AC.createGain(); out.gain.value = 0.55; out.connect(CROWD);
     const E = (g, t, pk, a, rel) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(pk, t+a); g.gain.exponentialRampToValueAtTime(0.0001, t+a+rel); };
     const nz = (t, len, type, f, pk, a, rel) => { const n = AC.createBufferSource(); n.buffer = noiseBuf(len); const fl = AC.createBiquadFilter(); fl.type = type; fl.frequency.value = f; const g = AC.createGain(); E(g, t, pk, a, rel); n.connect(fl); fl.connect(g); g.connect(out); n.start(t); n.stop(t+len); return fl; };
@@ -693,7 +695,7 @@ function drumline(which){   /* which: 3 = the double-time drive (two-minute warn
       const kick = (t, pk) => tone(t, 'sine', 120, 45, 0.15, pk, 0.005, 0.3);
       const sn = (t, pk, len) => { len = len || 0.14; nz(t, len+0.02, 'highpass', 1500, pk, 0.002, len); tone(t, 'triangle', 220, 160, 0.05, pk*0.6, 0.002, 0.08); };
       const b = 0.3; for (let i = 0; i < 8; i++){ kick(t0 + i*b, 0.7); if (i % 2) sn(t0 + i*b, 0.25); else sn(t0 + i*b + b/2, 0.18); }
-      for (let x = 0; x < 0.35; x += 0.035) sn(t0 + 2.1 + x, 0.22*(0.5 + 0.5*x/0.35), 0.06); kick(t0 + 2.45, 0.8); sn(t0 + 2.45, 0.35, 0.25); return; }
+      for (let x = 0; x < 0.35; x += 0.035) sn(t0 + 2.1 + x, 0.22*(0.5 + 0.5*x/0.35), 0.06); kick(t0 + 2.45, 0.8); sn(t0 + 2.45, 0.35, 0.25); return {out, len:2.8}; }
     /* battle cadence: snares, four tenors, five tuned basses and cymbals */
     const snare = (t, v, ac) => { const pk = (ac ? 0.5 : 0.28)*v; nz(t, 0.2, 'highpass', 2200, pk, 0.001, 0.11); tone(t, 'triangle', 420, 300, 0.03, pk*0.7, 0.001, 0.05); };
     const TEN = [380, 300, 235, 185], BAS = [118, 98, 82, 68, 56];
@@ -713,6 +715,7 @@ function drumline(which){   /* which: 3 = the double-time drive (two-minute warn
     [...P.tn].forEach((c, i) => { if (c >= '1' && c <= '4') tenor(t0 + i*s, +c - 1); });
     [...P.bd].forEach((c, i) => { if (c >= '1' && c <= '5') bass(t0 + i*s, +c - 1); else if (c === 'U') for (let k = 0; k < 5; k++) bass(t0 + i*s, k, 0.66); });
     [...P.cy].forEach((c, i) => { if (c === 'C') crash(t0 + i*s, 1.2); else if (c === 'c') crash(t0 + i*s, 0.12); });
+    return {out, len: Math.max(P.sn.length, P.bd.length)*s};   /* how long the piece is, for the halftime show (user, v1.71) */
   } catch (e) {} }
 /* fireworks over the stadium when the home team wins: launch whistles, booms and crackle (Effects volume) */
 function fireworkBoom(t){ try { if (!AC || !FX || VOL.fx <= 0) return;
@@ -1481,12 +1484,12 @@ function resolveShot(p, pt){
   /* covered (user, v0.86): when the ball gets there, if a defender is within 0.6 yards of the targeted receiver
      (feet to feet), it doesn't matter who is closer to the ball: 5% he catches it and is tackled right there,
      70% incomplete, 25% intercepted by that defender. The same odds whether or not the DB guessed his route. */
-  const w = G.ball.target, cov = w ? G.all.filter(o => o.team === G.def && !(o.downT > 0) && dist(o,w) <= 0.6) : [];
+  const w = G.ball.target, cov = w ? G.all.filter(o => o.team === G.def && !(o.downT > 0) && dist(o,w) <= 0.75) : [];   /* covered within 0.75 yd, about 2 ft 3 in (user, v1.71; was 0.6) */
   if (cov.length){
     if (behind) return endPlay('INC', {text:'BROKEN UP'});   // no interceptions behind the line (user, v0.66)
     const r = rnd();
     if (r < 0.05){ doCatch(w); sfx('tackle'); return endPlay('DOWN', {x:w.x, sack:false}); }
-    if (r < 0.75) return endPlay('INC', {text:'BROKEN UP'});
+    if (r < 0.80) return endPlay('INC', {text:'BROKEN UP'});   /* 5% catch, 75% broken up, 20% interception chance (user, v1.71; was 5/70/25) */
     const can = cov.filter(o => between(o, w));   // (user, v1.54) only a defender between the receiver and the ball can intercept; otherwise it's broken up
     return can.length ? doIntercept(nearestOf(can, w)) : endPlay('INC', {text:'BROKEN UP'});
   }
@@ -1877,7 +1880,7 @@ function playStats(type, info, bc){ if (!G.ts) return; const off = G.off, def = 
 /* the two-minute warning (user, v1.26), NFL style: in the 2nd and 4th quarters, and in the 2nd, 4th, ... overtime periods. The
    clock stops at the first dead ball at or under 2:00, and starts again at the snap. */
 function twoMinDue(){ return G.quarter % 2 === 0 && !G.twoMinDone && G.clock > 0; }
-function twoMinWarn(){ G.twoMinShow = false; banner('TWO MINUTE WARNING', '', 2.2); sfx('whistle', 2); setTimeout(() => drumline(3), 1200); }   /* the drumline plays the double-time drive after every two-minute warning, starting as the 1.1 s whistle ends (user, v1.69) */
+function twoMinWarn(){ G.twoMinShow = false; banner('TWO MINUTE WARNING', '', 2.2); sfx('whistle', 2); G.bandCount = ['formation','hwalk','routes','guess','align','presnap'].includes(G.phase) ? 0 : -1; setTimeout(() => drumline(3), 1200); }   /* the drumline plays the double-time drive after every two-minute warning, starting as the 1.1 s whistle ends (user, v1.69) */
 function nextPlay(){
   if (G.twoMinShow && G.clock > 0) twoMinWarn();
   if (G.otOver){ G.phase = 'gameover'; G.banner = null; showFinal(); return; }
@@ -1887,7 +1890,7 @@ function nextPlay(){
     G.quarter++; G.clock = quarterSec(); G.clockRun = false; G.twoMinDone = false; G.twoMinPending = false; G.twoMinShow = false;   // overtime periods use the quarter length too (user, v1.21)
     G.flip = !G.flip; G.los = FL - G.los;   // the teams switch ends every quarter; the ball moves to the same yard line at the other end (user, v1.21)
     if (G.quarter > 5){ startHuddle(); banner('OVERTIME '+(G.quarter-4), TEAM[G.poss].name+' BALL'); return; }   // another 15-minute period; the team with the ball keeps it
-    if (G.quarter === 3){ changePoss(1-G.firstPoss, own35(1-G.firstPoss)); startHuddle(); banner('HALFTIME', TEAM[G.poss].name+' BALL'); return; }
+    if (G.quarter === 3){ changePoss(1-G.firstPoss, own35(1-G.firstPoss)); startHuddle(); if (DEMO) banner('HALFTIME', TEAM[G.poss].name+' BALL'); else showHalftime(); return; }   /* the halftime screen (user, v1.71) */
     startHuddle(); banner('QUARTER '+G.quarter); return;
   }
   startHuddle();
@@ -2112,7 +2115,14 @@ function update(dt){
     /* (user, v1.28) the clock stops while the defense picks its route guesses, so the defense can't run the clock out by not
        choosing; it starts again as soon as the guesses are in */
     /* (user, v1.61) the drumline plays when the home team gets the ball: before the first play of each new home drive */
-    if (G && G.phase === 'formation' && !G.paused && G.drumDrive !== (G.driveN || 0)){ G.drumDrive = G.driveN || 0; if (G.poss === G.home){ drumline(G.homeDrum ? undefined : 1); G.homeDrum = true; } }   /* the home team's first drive of every game gets the battle cadence (user, v1.69) */
+    if (G && G.phase === 'formation' && !G.paused && G.drumDrive !== (G.driveN || 0)){ G.drumDrive = G.driveN || 0; if (G.poss === G.home){ drumline(G.homeDrum ? undefined : 1); G.homeDrum = true; G.driveBand = true; } }   /* the home team's first drive of every game gets the battle cadence (user, v1.69) */
+    /* (user, v1.71) more band: if it hasn't played in 3 plays in a row, one of the three at random as the 4th play lines up, either team's ball.
+       Never on top of the DEE-FENSE chant (home on defense, 3rd or 4th down) or a two-minute warning that can come while they get ready; it waits for the next play */
+    if (G && !G.paused){ if (G.phase !== 'formation') G.inForm = false;
+      else if (!G.inForm){ G.inForm = true; G.bandCount = G.bandCount || 0;
+        if (G.driveBand) G.driveBand = false;   /* the band already played as this home drive started: that's this play's band */
+        else { const chant = (G.down === 3 || G.down === 4) && G.def === G.home, twoMinSoon = twoMinDue() && G.clock - PLAY_CLOCK <= 120;
+          if (G.bandCount >= 3 && !chant && !twoMinSoon) drumline(); else G.bandCount++; } } }
     if (G && G.clockRun && !G.paused && ['formation','hwalk','routes','align','presnap'].includes(G.phase)){
       /* (user, v1.65) play clock: at most PLAY_CLOCK game seconds run off while a team gets ready; then the game clock stops until the snap (both teams) */
       const due = twoMinDue(), c0 = G.clock, run = Math.min(dt*CLOCK_SCALE, Math.max(0, PLAY_CLOCK - (G.prepUsed || 0))); G.prepUsed = (G.prepUsed || 0) + run; G.clock = Math.max(0, G.clock - run); if (c0 > 0 && G.clock <= 0) sfx('buzzer');   // the arena buzzer at 0:00 (user, v1.57)
@@ -2801,7 +2811,7 @@ function startGame(){
 /* v0.59 fix: switching apps drops Chrome out of full screen, and a page is only allowed to go back to full screen on a tap
    or key press. So while a game is going, the first tap or key press after coming back puts it in full screen again. */
 ['touchend','pointerup','keydown'].forEach(ev => addEventListener(ev, () => { if (G && !DEMO) goFull(); }, true));
-function toTitle(){ musicStop(); chantTick(false); murmurLevel(0); G = null; $('menu').hidden = true; $('forms').hidden = true; $('final').hidden = true; $('quit').hidden = true; $('title').hidden = false; btnEl.textContent = ''; }
+function toTitle(){ HALF.on = false; clearTimeout(HALF.timer); musicStop(); chantTick(false); murmurLevel(0); G = null; $('menu').hidden = true; $('forms').hidden = true; $('final').hidden = true; $('quit').hidden = true; $('title').hidden = false; btnEl.textContent = ''; }
 function showToss(){ $('toss').hidden = false; }
 function tossPick(receiveIt){ $('toss').hidden = true; if (!G) return; G.paused = false; const me = isHuman(0) ? 0 : 1; beginOT(receiveIt ? me : 1-me); }
 $('tossrecv').addEventListener('click', () => tossPick(true));
@@ -2844,9 +2854,19 @@ function showStats(from){ statsFrom = from; const ts = G.ts, ot = G.quarter > 4 
   $('st').innerHTML = `<tr><th></th><th>${n[0]}</th><th>${n[1]}</th></tr>` + r('Total yards', t => y(t.pass + t.rush)) + r('Passing yards', t => y(t.pass)) + r('Rushing yards', t => y(t.rush))
     + r('Completions', t => `${t.comp} of ${t.att}`) + r('Turnovers', t => t.to) + r('Return yards', t => y(t.ret)) + r('Sacks', t => t.sack) + r('Broken tackles', t => t.broken)
     + r('Passing TDs', t => t.ptd) + r('Rushing TDs', t => t.rtd) + r('Defensive TDs', t => t.dtd);   /* (user, v1.65) */
-  $(from).hidden = true; $('stats').hidden = false; }
+  $('sh').textContent = from ? 'Game Stats' : 'Halftime'; $('sback').hidden = !from; $('shalf').hidden = !!from;
+  if (from) $(from).hidden = true; $('stats').hidden = false; }
 $('sback').addEventListener('click', () => { $('stats').hidden = true; if (statsFrom) $(statsFrom).hidden = false; });
 $('fstats').addEventListener('click', () => showStats('final'));
+/* (user, v1.71) halftime: the game stops on a Halftime stats screen while the band plays every piece in the game at random, one after another,
+   2 s apart, no repeat until all four have played; START SECOND HALF ends the show (the band fades out) and play goes on */
+const HALF = {on:false, bag:[], timer:null, cur:null};
+function halfNext(){ if (!HALF.on) return; if (!HALF.bag.length){ HALF.bag = [0,1,2,3]; for (let i = 3; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [HALF.bag[i], HALF.bag[j]] = [HALF.bag[j], HALF.bag[i]]; } }
+  const r = drumline(HALF.bag.shift()); HALF.cur = r || null; HALF.timer = setTimeout(halfNext, ((r && r.len) || 3)*1000 + 2000); }
+function showHalftime(){ G.paused = true; btnUp(); setPad(null); showStats(null); HALF.on = true; HALF.bag = []; halfNext(); }
+$('shalf').addEventListener('click', () => { HALF.on = false; clearTimeout(HALF.timer);
+  try { if (HALF.cur && HALF.cur.out){ const g = HALF.cur.out.gain, t = AC.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t+0.3); } } catch (e) {}
+  HALF.cur = null; $('stats').hidden = true; if (G){ G.paused = false; banner('HALFTIME', TEAM[G.poss].name+' BALL'); } });
 $('qstats').addEventListener('click', () => showStats('quit'));
 function showFinal(){
   const [a,b] = G.score;
