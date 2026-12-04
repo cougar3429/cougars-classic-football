@@ -89,6 +89,8 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .selbtn { display: flex; align-items: center; gap: 8px; border: 2px solid var(--ink); border-radius: 10px; background: var(--cream); color: var(--ink); font: 700 14px var(--font-body); padding: 3px 12px 3px 4px; min-height: 44px; box-shadow: 0 3px 0 var(--ink); cursor: pointer; }
 .swp { display: flex; flex: none; } .swp i { width: 16px; height: 34px; border: 2px solid var(--ink); box-sizing: border-box; } .swp i:first-child { border-radius: 17px 0 0 17px; border-right-width: 1px; } .swp i:last-child { border-radius: 0 17px 17px 0; border-left-width: 1px; }
 #colpick { z-index: 6; background: #0b1a12; gap: 5px; padding-top: 4px; }
+#tname { display: block; margin: 6px auto 0; width: 210px; box-sizing: border-box; text-align: center; text-transform: uppercase; font: 700 18px var(--font-body); padding: 5px 10px; border-radius: 10px; border: 2px solid var(--ink); background: var(--cream); color: var(--ink); box-shadow: 0 3px 0 var(--ink); }   /* your team's name (user, v1.68) */
+#tname:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 #colpick .crow { display: flex; align-items: center; gap: 10px; }
 #colpick .kits { display: flex; align-items: flex-start; justify-content: space-between; width: 100%; max-width: 760px; }
 #colpick .kmid { text-align: center; padding-top: 18px; } #colpick .kmid h1 { font-size: 30px; } #colpick .kmid p { margin: 6px 0 0; font-size: 14px; }
@@ -142,7 +144,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.67</small>
+    <small id="ver">Version 1.68</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -165,7 +167,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
   <section class="screen" id="colpick" hidden>
     <div class="kits">
       <button class="kit" id="kith" type="button" aria-pressed="true"><span class="kfig" id="kfh"></span><b>HOME</b></button>
-      <div class="kmid"><h1>Team Colors</h1><p id="colnote">Tap a uniform, then pick its colors.</p></div>
+      <div class="kmid"><h1>Team Colors</h1><input id="tname" maxlength="10" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Team name" placeholder="TEAM NAME"><p id="colnote">Tap a uniform, then pick its colors.</p></div>
       <button class="kit" id="kita" type="button" aria-pressed="false"><span class="kfig" id="kfa"></span><b>AWAY</b></button>
     </div>
     <div class="crow"><span>Primary</span><div class="sws" id="swp" role="group" aria-label="Primary color: jersey, shoes, helmet stripe, pants stripes"></div></div>
@@ -330,6 +332,7 @@ btnEl.addEventListener('pointerdown', e => { e.preventDefault(); if (CTL.edit) r
 const KEYDIR = {ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
 const onScreen = () => !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('.screen'));
 addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'text') return;   /* typing the team name: the keys type, they don't steer (user, v1.68) */
   const d = KEYDIR[e.code];
   if (d){ e.preventDefault(); if (!e.repeat){ input.key[d] = 1; input.dirEdge = d; if (input.btn) input.throwEdge = d; showPad(); } }
   else if ((e.code==='Space'||e.code==='Enter'||e.code==='KeyJ') && G && !onScreen()){ e.preventDefault(); if (!e.repeat) btnDown(); }
@@ -833,6 +836,12 @@ const TEAM = [{name:'COUGARS'}, {name:'BOMBERS'}];
 function teamLook(u){ u = fullUni(u); const p = colHex(u.p), s = colHex(u.s);
   return {p:u.p, s:u.s, col:p, dark:colMix(p,-0.45), sec:s, helm:colHex(u.h), pants:colHex(u.pt), helmDark:colMix(s,-0.45), ez:colMix(p,-0.18), ink:colInk(u.p)}; }
 const HUMAN = 0, CPU = 1;
+/* (user, v1.68) your team's name: typed on the colors screen, up to 10 characters, shown in capitals, saved on this device until you change it; blank = COUGARS */
+const NAME_KEY = 'ccf-name', DEF_NAME = 'COUGARS';
+function setTeamName(v){ const n = (v || '').toUpperCase().trim().slice(0, 10); TEAM[HUMAN].name = n || DEF_NAME; try { localStorage.setItem(NAME_KEY, n); } catch (e) {} }
+try { const n = localStorage.getItem(NAME_KEY); if (n) TEAM[HUMAN].name = n; } catch (e) {}
+{ let saved = ''; try { saved = localStorage.getItem(NAME_KEY) || ''; } catch (e) {} $('tname').value = saved; }
+$('tname').addEventListener('input', e => { const el = e.target, at = el.selectionStart; el.value = el.value.toUpperCase(); try { el.setSelectionRange(at, at); } catch (x) {} setTeamName(el.value); });
 /* which of your uniforms you're wearing this game (user, v1.24): starts as your Team choice; you can switch it from the game
    menu (jersey only: it doesn't change which team is Home). The computer's colors are picked at the start of the game and
    don't change. */
@@ -2764,10 +2773,10 @@ function draw(){
     ctx.font = '400 24px "Bungee","Arial Black",sans-serif'; const tw = ctx.measureText(bn.text).width;
     ctx.font = '400 16px "Bungee","Arial Black",sans-serif'; const sw = bn.sub ? ctx.measureText(bn.sub).width + 18 : 0;
     let x = W/2 - (tw + sw)/2; const y = HUD_H/2 + 1;
-    ctx.font = '400 24px "Bungee","Arial Black",sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = '#000';
+    ctx.font = '400 24px "Bungee","Arial Black",sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = '#000'; ctx.lineJoin = 'round';   /* (v1.68) rounded outline corners: no spikes on W, M and other sharp letters */
     ctx.strokeText(bn.text, x, y); ctx.fillStyle = '#fff'; ctx.fillText(bn.text, x, y);
     if (bn.sub){ x += tw + 18; ctx.font = '400 16px "Bungee","Arial Black",sans-serif'; ctx.lineWidth = 3;
-      ctx.strokeText(bn.sub, x, y); ctx.fillStyle = '#ffd23f'; ctx.fillText(bn.sub, x, y); }
+      ctx.strokeText(bn.sub, x, y); ctx.fillStyle = '#ffd23f'; ctx.fillText(bn.sub, x, y); } ctx.lineJoin = 'miter';
     ctx.globalAlpha = 1;
   }
   /* (user, v1.43) the version, small in the bottom right corner during play */
