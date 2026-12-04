@@ -54,6 +54,13 @@ body { margin: 0; background: #12301d; color: var(--cream); font-family: var(--f
 /* screens (same look as baseball) */
 .screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(10,22,16,0.86); text-align: center; padding: 16px; box-sizing: border-box; z-index: 5; }
 .screen[hidden] { display: none; }
+#stats { gap: 10px; overflow-y: auto; }
+.sttrow { display: flex; gap: 22px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+#stats h1 { font-size: 28px; }
+.stt { border-collapse: collapse; font-family: var(--font-display); color: #fbeee0; font-size: 15px; }
+.stt th, .stt td { padding: 2px 9px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.12); }
+.stt th { color: var(--gold); font-weight: 400; }
+.stt td:first-child, .stt th:first-child { text-align: left; }
 #fwc { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; display: none; }
 #final > :not(#fwc) { position: relative; z-index: 1; }   /* fireworks behind the final score (user, v1.61) */
 .screen h1 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 38px; line-height: 1.05; color: var(--gold); -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; text-shadow: 0 4px 0 var(--ink); text-wrap: balance; }
@@ -135,7 +142,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.63</small>
+    <small id="ver">Version 1.64</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -174,8 +181,14 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     <div class="row"><button class="big-btn" id="qyes" type="button">QUIT TO MENU</button><button class="big-btn" id="qno" type="button" style="background:#2f6fe0">KEEP PLAYING</button></div>
     <div class="row" style="align-items:flex-end"><button type="button" class="selbtn colbtn" id="colb2" aria-label="Team colors"><span class="swp"><i></i><i></i></span>COLORS</button>
       <div class="opt"><label>Jersey</label><div class="seg" role="group" aria-label="Which of your uniforms you wear"><button type="button" id="jhome" aria-pressed="true">HOME</button><button type="button" id="jaway" aria-pressed="false">AWAY</button></div></div></div>
-    <button class="big-btn alt" id="qmove" type="button">MOVE CONTROLS</button>
+    <div class="row"><button class="big-btn alt" id="qmove" type="button">MOVE CONTROLS</button><button class="big-btn alt" id="qstats" type="button">STATS</button></div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
+  </section>
+
+  <section class="screen" id="stats" hidden>
+    <h1>Game Stats</h1>
+    <div class="sttrow"><table id="sq" class="stt"></table><table id="st" class="stt"></table></div>
+    <button class="big-btn" id="sback" type="button">BACK</button>
   </section>
 
   <section class="screen" id="toss" hidden>
@@ -188,7 +201,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     <canvas id="fwc" aria-hidden="true"></canvas>
     <h1 id="fh">Final</h1>
     <p id="fsc"></p>
-    <div class="frow"><button class="big-btn" id="again" type="button">PLAY AGAIN</button><button class="big-btn alt" id="fmenu" type="button">MAIN MENU</button></div>
+    <div class="frow"><button class="big-btn" id="again" type="button">PLAY AGAIN</button><button class="big-btn alt" id="fmenu" type="button">MAIN MENU</button><button class="big-btn alt" id="fstats" type="button">STATS</button></div>
   </section>
 </div>
 <div id="rotate"><svg width="64" height="64" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M3 14a9 9 0 0 0 7 7"/><path d="M3 18v-4h4"/></svg><b>Turn your phone sideways</b><span>Cougar's Classic Football plays in landscape.</span></div>
@@ -880,7 +893,8 @@ function newGame(){
     CPU_UNI.u = {p, s:sc, h:randCol(mine.h), pt:randCol(mine.pt)}; }
   applyLooks();
   G = {score:[0,0], quarter:1, clock:quarterSec(), flip:false, poss: DEMO ? (rnd()<.5?0:1) : (OPEN.kick ? 1 : 0), phase:'formation', t:0,
-       camX:60, banner:null, stats:{plays:0,int:0,inc:0,sack:0,td:[0,0],comp:0,pick6:0,qbrun:0,blocks:0,safety:0}};
+       camX:60, banner:null, stats:{plays:0,int:0,inc:0,sack:0,td:[0,0],comp:0,pick6:0,qbrun:0,blocks:0,safety:0},
+       ts:[0,1].map(() => ({q:[0,0,0,0,0], pass:0, rush:0, comp:0, att:0, to:0, ret:0, sack:0, broken:0}))};   // per-team game stats for the stats screen (user, v1.64); q[4] is overtime
   G.home = DEMO ? 0 : (SIDE.home ? HUMAN : CPU);   // whose crowd it is (user, v0.61)
   G.firstPoss = G.poss; G.los = own35(G.poss); setFirstDown();
   startHuddle(); G.camX = G.los; banner(TEAM[G.poss].name+' BALL FIRST');
@@ -1040,7 +1054,7 @@ function predict(w, T){
    'run' (someone is running with it: QB past the line, a receiver after a catch, or a defender after an interception) */
 function snap(){
   const d = G.d;
-  G.phase = 'live'; G.mode = 'pass'; G.tapNoDir = false; G.liveT = 0; G.fdSounded = false; G.wasInt = false; G.aimArmed = false; G.ctl = null; G.ballTeam = G.off; G.stats.plays++;
+  G.phase = 'live'; G.mode = 'pass'; G.tapNoDir = false; G.liveT = 0; G.fdSounded = false; G.wasInt = false; G.complete = false; G.retFrom = null; G.offFumX = null; G.aimArmed = false; G.ctl = null; G.ballTeam = G.off; G.stats.plays++;
   G.cq = {think:0, scramble:false};
   G.fumText = null; G.wrAsg = null; G.wrAsgC = null; musicStop(); chantTick(false);
   for (const p of G.all){ p.tripT = 0; p.fallT = 0; p.pickT = 0; p.hitBefore = false; p.proneUp = false; p.dvRolled = false; p.slowT = 0; p.imm = new Map(); p.dive = null; p.downT = 0; p.timm = new Map(); p.spinT = 0; p.behindT = 0; p.boost = false; p.blockedT = 0; p.grappled = false; p.turned = false; p.backFall = false; }
@@ -1306,7 +1320,7 @@ function throwTo(w){
   p = {x:clamp(p.x,0,FL), y:clamp(p.y,0.9,FW-0.25)};
   const D = dist(q,p);
   G.ball = {state:'air', sx:q.x, sy:q.y, tx:p.x, ty:p.y, t:0, T:Math.max(D/SPD.ball,0.25), target:w, h:Math.min(3.0, 0.35+D*0.12)};   // arc: nudged about 20% higher (user, v1.01; was min(2.5, 0.3+D*0.1))
-  G.mode = 'air'; q.vx = q.vy = 0; G.throwT = G.liveT; sfx('swoosh');
+  G.mode = 'air'; q.vx = q.vy = 0; G.throwT = G.liveT; sfx('swoosh'); G.ts[G.off].att++;
 }
 /* (user, v1.10) a receiver who has finished his route waits 0.7 s, then runs again while the QB is still behind the line:
    first straight back toward the QB, stopping 1 yard past the line of scrimmage, then to random spots 1-8 yards past the
@@ -1466,7 +1480,7 @@ function resolveShot(p, pt){
   return doCatch(p);
 }
 function doCatch(p){
-  G.ball = {state:'held', carrier:p}; G.mode = 'run'; G.ballTeam = G.off; p.stopped = true; G.stats.comp++; G.catchX = p.x;
+  G.ball = {state:'held', carrier:p}; G.mode = 'run'; G.ballTeam = G.off; p.stopped = true; G.stats.comp++; G.catchX = p.x; G.ts[G.off].comp++; G.complete = true;
   if (isHuman(G.off)) G.ctl = {p, pending:true};
   else if (isHuman(G.def)) G.ctl = {p:nearestOf([G.lb, ...G.dbs, ...G.dls], p), pending:true};
 }
@@ -1474,7 +1488,7 @@ function doIntercept(p){
   sfx('turnover');   // (user, v1.16)
   /* (user, v1.63) the crowd reacts the moment it's picked off: a cheer (4 s) if the home team intercepted, the long OOOH if the visitors did */
   if (G.home != null){ G.tdCrowd = G.def === G.home ? crowdReact(G.home, false, true) : crowdOooh(); } G.wasInt = true;
-  G.ball = {state:'held', carrier:p}; G.mode = 'run'; G.ballTeam = G.def; G.stats.int++;
+  G.ball = {state:'held', carrier:p}; G.mode = 'run'; G.ballTeam = G.def; G.stats.int++; G.ts[G.off].to++; G.retFrom = p.x;
   banner('INTERCEPTED!', '', 1.1);
   if (isHuman(G.def)) G.ctl = {p, pending:true};
   else if (isHuman(G.off)) G.ctl = {p:nearestOf([G.qb, ...G.wrs, ...G.ols], p), pending:true};
@@ -1634,7 +1648,7 @@ function sim(dt){
   if (hitters.length){
     if (hitters.length === 1 && !hitters[0].dive) G.stats.v1 = (G.stats.v1||0) + 1; else G.stats.multi = (G.stats.multi||0) + 1;
     if (hitters.length === 1 && !hitters[0].dive && rnd() < 0.2){ c.timm.set(hitters[0], 2.0); c.spinT = 0.4; c.hitBefore = true;   // broken tackle: spin move (user, v0.30)
-      G.stats.broken = (G.stats.broken||0) + 1; return; }
+      G.stats.broken = (G.stats.broken||0) + 1; G.ts[c.team].broken++; return; }
     // not evaded: the tacklers lock on and grapple him for 0.3 s before he goes down (user, v0.38)
     sfx('tackle');
     /* a dive that's the first contact on the runner this play (alone or at the same moment as others) forces a fumble 15% of the time (user, v0.92; was 20%) */
@@ -1693,7 +1707,7 @@ function fumble(c, tacklers){
   if (!(c.downT > 0)) c.fallT = 0.4; c.vx = c.vy = 0;   // the runner falls (0.4 s), then the 0.5 s get-up (already down after his own dive: just the get-up)
   /* the man who fumbled and whoever knocked it loose can't pick it up for the first 0.8 s (user, v1.26) */
   G.ball = {state:'loose', x:c.x, y:c.y, left: rnd() < 0.5 ? 2 : 3, t:0, h:0, age:0, noPick: new Set([c, ...(tacklers || [])])};
-  nextBounce(G.ball); G.mode = 'loose'; G.fumBy = G.ballTeam;
+  nextBounce(G.ball); G.mode = 'loose'; G.fumBy = G.ballTeam; if (c.team === G.off && G.retFrom == null && G.offFumX == null) G.offFumX = c.x;
   /* you take your player nearest the ball (he keeps going for it until you press a direction), unless you're already steering one */
   const hum = isHuman(G.off) ? G.off : isHuman(G.def) ? G.def : null;
   if (hum != null){
@@ -1734,6 +1748,7 @@ function looseStep(dt){
   if (R !== G.fumBy) sfx('turnover');   // the other team recovered it (user, v1.16)
   /* (user, v1.63) the defense recovers the offense's fumble: the same crowd as an interception. Right away a cheer (4 s) if the home
      team got it, the long OOOH if the visitors did; at the end of the return a cheer, or the long boo. */
+  if (R === G.def && G.fumBy === G.off && G.retFrom == null){ G.ts[G.off].to++; G.retFrom = first.x; }
   if (R === G.def && G.fumBy === G.off && !G.wasInt){ if (G.home != null) G.tdCrowd = R === G.home ? crowdReact(G.home, false, true) : crowdOooh(); G.wasInt = true; }
   G.ball = {state:'held', carrier:first}; G.ballTeam = R; G.mode = 'run'; first.pickT = 0.3; first.stopped = true;
   if (isHuman(R)) G.ctl = {p:first, pending: !isCtl(first)};
@@ -1770,6 +1785,7 @@ function endPlay(type, info){
   const off = G.off, def = G.def, d = G.d; let text = '', sub = '', scored = false;
   G.phase = 'dead'; G.t = 0; G.lastPlay = type;
   const bc = G.ball && G.ball.state === 'held' ? G.ball.carrier : null;
+  playStats(type, info || {}, bc); const sc0 = G.score.slice();
   if (type === 'TD'){ for (const p of G.all){ p.blockedT = 0; p.slowT = 0; p.blockWith = null; p.throwT = 0; p.throwBy = null; p.throwV = null; }   /* v1.29 fix: a block still running when the touchdown was scored never ran down during the celebration, so that player couldn't dive */
     G.tdBy = bc; G.tdOff = G.off; G.tdCtl = (G.ctl && G.ctl.p && isHuman(G.ctl.p.team)) ? G.ctl.p : (isHuman(G.def) ? humanDefender() || G.lb : null); /* v1.12 fix: was controlledPlayer(), which gives nobody once the play is dead */ G.tdKnocked = false; G.tdChaser = null; G.tdPile = null; G.tdDiver = null; G.shakeT = 0; for (const p of G.all){ p.tdVx = p.vx || 0; p.tdVy = p.vy || 0; p.tdArrived = false; p.boost = 1; p.slowT = 0; p.hahaT = 0; p.bubbleT = 0; } G.tdEscaped = false; G.celebEnd = null; G.knockT = null; G.victoryEnd = 0; G.freezeDone = false; G.freezeUntil = 0; }   /* no leftover catch-up boost or block slowdown (user, v1.24) */ else if (type === 'DOWN' || type === 'INTDOWN' || type === 'SAFETY'){ G.downed = bc; G.downAt = performance.now() - (G.downEarly ? 1000 : 0); G.downEarly = false; }
   if (type === 'DOWN' || type === 'INTDOWN' || type === 'SAFETY') sfx('whistle');   // runner down: whistle
@@ -1826,8 +1842,20 @@ function endPlay(type, info){
     if (scored && otFirst && G.lastScorer === G.ot.B) G.otOver = true;
     else if (G.ot.bDone && G.score[0] !== G.score[1]) G.otOver = true;
   }
+  for (const tm of [0,1]){ const k = G.score[tm] - sc0[tm]; if (k > 0) G.ts[tm].q[Math.min(4, G.quarter-1)] += k; }   // points by quarter (user, v1.64)
   banner(text, sub, 1.7);
 }
+/* (user, v1.64) yards for the stats screen. Passing yards: completions, from the line of scrimmage to where the play ended (sacks
+   count against passing, NFL style). Rushing yards: every other run. A fumble the defense recovers counts the yards to where the
+   ball came out. Return yards: from where the defense got the ball to where the return ended. */
+function playStats(type, info, bc){ if (!G.ts) return; const off = G.off, def = G.def, d = G.d, T = G.ts[off];
+  const endX = type === 'TD' ? goalX(info.team) : info.x != null ? clamp(info.x, 10, 110) : null;
+  if (type === 'DOWN' && info.sack) G.ts[def].sack++;
+  if (G.retFrom != null){   // the defense had the ball: the offense's yards up to the turnover, then the return
+    if (G.offFumX != null){ const g = (G.offFumX - G.los)*d; if (G.complete) T.pass += g; else T.rush += g; }
+    if ((type === 'INTDOWN' || (type === 'TD' && info.team === def)) && endX != null) G.ts[def].ret += Math.max(0, (endX - G.retFrom)*dirOf(def));
+    return; }
+  if ((type === 'DOWN' || (type === 'TD' && info.team === off)) && endX != null){ const g = (endX - G.los)*d; if (G.complete || info.sack) T.pass += g; else T.rush += g; } }
 /* the two-minute warning (user, v1.26), NFL style: in the 2nd and 4th quarters, and in the 2nd, 4th, ... overtime periods. The
    clock stops at the first dead ball at or under 2:00, and starts again at the snap. */
 function twoMinDue(){ return G.quarter % 2 === 0 && !G.twoMinDone && G.clock > 0; }
@@ -2782,6 +2810,18 @@ function startFireworks(bursts){   // the night stadium; bursts = true adds the 
       c.globalAlpha = Math.max(0, 1 - t/1.8); c.fillStyle = b.col; for (const [vx, vy] of b.parts) c.fillRect(b.x + vx*t, b.y + vy*t + 30*dpr*t*t, 3*dpr, 3*dpr); c.globalAlpha = 1; }
     FWK.raf = requestAnimationFrame(step); };
   step(); }
+/* (user, v1.64) the stats screen, from the final screen or the game menu */
+let statsFrom = null;
+function showStats(from){ statsFrom = from; const ts = G.ts, ot = G.quarter > 4 || ts.some(t => t.q[4] > 0), n = [TEAM[0].name, TEAM[1].name];
+  const qh = ['', 'Q1', 'Q2', 'Q3', 'Q4', ...(ot ? ['OT'] : []), 'TOTAL'];
+  $('sq').innerHTML = '<tr>' + qh.map(h => `<th>${h}</th>`).join('') + '</tr>' + [0,1].map(t => '<tr><td>' + n[t] + '</td>' + ts[t].q.slice(0, ot ? 5 : 4).map(v => `<td>${v}</td>`).join('') + `<td>${G.score[t]}</td></tr>`).join('');
+  const r = (label, f) => `<tr><td>${label}</td><td>${f(ts[0])}</td><td>${f(ts[1])}</td></tr>`, y = v => Math.round(v);
+  $('st').innerHTML = `<tr><th></th><th>${n[0]}</th><th>${n[1]}</th></tr>` + r('Total yards', t => y(t.pass + t.rush)) + r('Passing yards', t => y(t.pass)) + r('Rushing yards', t => y(t.rush))
+    + r('Completions', t => `${t.comp} of ${t.att}`) + r('Turnovers', t => t.to) + r('Return yards', t => y(t.ret)) + r('Sacks', t => t.sack) + r('Broken tackles', t => t.broken);
+  $(from).hidden = true; $('stats').hidden = false; }
+$('sback').addEventListener('click', () => { $('stats').hidden = true; if (statsFrom) $(statsFrom).hidden = false; });
+$('fstats').addEventListener('click', () => showStats('final'));
+$('qstats').addEventListener('click', () => showStats('quit'));
 function showFinal(){
   const [a,b] = G.score;
   $('fh').textContent = a===b ? 'Tie Game' : a>b ? 'You Win!' : 'Final';
