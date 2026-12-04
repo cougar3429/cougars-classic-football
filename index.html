@@ -142,7 +142,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.65</small>
+    <small id="ver">Version 1.67</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -1482,7 +1482,7 @@ function resolveShot(p, pt){
 function doCatch(p){
   G.ball = {state:'held', carrier:p}; G.mode = 'run'; G.ballTeam = G.off; p.stopped = true; G.stats.comp++; G.catchX = p.x; G.ts[G.off].comp++; G.complete = true;
   if (isHuman(G.off)) G.ctl = {p, pending:true};
-  else if (isHuman(G.def)) G.ctl = {p:nearestOf([G.lb, ...G.dbs, ...G.dls], p), pending:true};
+  else if (isHuman(G.def)) G.ctl = {p:humanDefender() || G.lb, pending:false};   /* (user, v1.67) on defense you keep the man you're steering after a catch (was: the defender nearest the catcher); only a turnover changes who you control */
 }
 function doIntercept(p){
   sfx('turnover');   // (user, v1.16)
@@ -1937,13 +1937,13 @@ function tdLive(dt){
      chasing and diving. They stop once your scorer is knocked down or at the spike. */
   /* (user, v1.55) the same when the computer scores: you chase with your defender, and your teammates join one more every second.
      The computer's scorer tries to get away on half its touchdowns. */
-  if (G.tdChaser === null){ G.tdTried = new Set(); const f = isHuman(T) ? nextChaser() : null; G.tdChaser = f ? [f] : []; G.tdNextAdd = isHuman(T) ? 1 : 2;   /* when the computer scores, your first teammate joins at 2 s, then one more every second (user, v1.56) */ G.tdEvade = !isHuman(T) && rnd() < 0.5; }
+  if (G.tdChaser === null){ G.tdTried = new Set(); const f = isHuman(T) ? nextChaser() : null; G.tdChaser = f ? [f] : []; G.tdNextAdd = isHuman(T) ? 1 : 2;   /* when the computer scores, your first teammate joins at 2 s, then one more every second (user, v1.56) */ G.tdEvade = !isHuman(T) && rnd() < 0.5; G.kEvade = false; }
   if (Array.isArray(G.tdChaser) && !G.tdKnocked) while (G.t >= G.tdNextAdd && G.tdNextAdd < TD_CELEB){ const n = nextChaser(); if (n) G.tdChaser.push(n); G.tdNextAdd += 1; }
   const isChaser = p => Array.isArray(G.tdChaser) && G.tdChaser.includes(p) && !G.tdKnocked && G.t < TD_CELEB;
   if (flopMode() && input.btnEdge){ const f = flopReady();
     if (f){ me.flopper = true; me.humanFlop = true; me.nextBack = null; me.vx = me.vy = 0; me.facing = f.back ? -f.s : f.s;
       me.flop = {t:0, T:FLOP_T, back:f.back, s:f.s, lvl:null, sx:me.x, sy:me.y, tx:f.tx, ty:f.ty}; } }
-  if (me && me.team !== T && input.btnEdge){ if (G.tdKnocked){ if (!me.piled){ if (!(G.victoryEnd > G.t)) sayHaha(); me.hahaT = HAHA_T; } }   /* (user, v1.47) silent while the victory laugh plays; hands still go up */ else tryDive(me); }   /* no taunting once they've caught you (user, v1.22) */   // once you've knocked the scorer down, the button taunts instead of diving (user, v1.18)
+  if (me && me.team !== T && input.btnEdge){ if (G.tdKnocked && !(G.tdPile && G.tdPile.piled && G.tdPile !== me)){ if (!me.piled){ if (!(G.victoryEnd > G.t)) sayHaha(); me.hahaT = HAHA_T; } }   /* (user, v1.47) silent while the victory laugh plays; hands still go up */ else tryDive(me); }   /* no taunting once they've caught you (user, v1.22) */   // once you've knocked the scorer down, the button taunts instead of diving (user, v1.18)
   /* (user, v1.25) the scorer's celebrating teammates get in the way: an opponent within 0.5 yd of one (touching, like a block)
      runs 25% slower while he's that close. Not a block. */
   /* (user, v1.44) a chaser (the computer's, or your defender) throws aside any of the scorer's teammates he touches on the way:
@@ -1984,6 +1984,12 @@ function tdLive(dt){
         if ((S.y <= 0.95 && ay < 0) || (S.y >= FW - 0.3 && ay > 0)){ ay = 0; ax = Math.sign(ax) || 1; }
         moveToward(S, {x:S.x + ax*3, y:S.y + ay*3}, TD_SPD(), dt); }
       else { S.vx = S.vy = 0; } }
+    else if (p === G.tdPile && G.kEvade && !p.piled && !G.tdEscaped){   /* (user, v1.66) your computer teammate who knocked the scorer down runs from any of the scorer's team within 3 yd, straight away from the nearest, along the sideline if he's on one, until he's piled on or earns the reward */
+      let near = null, nd = 3; for (const o of G.all){ if (o.team !== T || o.dive || o.downT > 0 || o.fallT > 0) continue; const k = dist(o, p); if (k < nd){ nd = k; near = o; } }
+      if (near){ let ax = p.x - near.x, ay = p.y - near.y; const n = Math.hypot(ax, ay) || 1; ax /= n; ay /= n;
+        if ((p.y <= 0.95 && ay < 0) || (p.y >= FW - 0.3 && ay > 0)){ ay = 0; ax = Math.sign(ax) || 1; }
+        moveToward(p, {x:p.x + ax*3, y:p.y + ay*3}, TD_SPD(), dt); }
+      else { p.vx = p.vy = 0; } }
     else if (p.team === T && p !== S){ const k = dist(p,S) || 1; if (k > 1.25){ moveToward(p, {x:S.x - (S.x-p.x)/k*1.2, y:S.y - (S.y-p.y)/k*1.2}, TD_SPD(), dt); } else { p.vx = p.vy = 0; p.tdArrived = true; } }   // he got to the scorer: hands up and held (user, v1.11)
     else {   // slows to a stop over about a second
       const f = Math.exp(-3*dt); p.tdVx = (p.tdVx||0)*f; p.tdVy = (p.tdVy||0)*f; p.x += p.tdVx*dt; p.y += p.tdVy*dt; p.vx = p.tdVx; p.vy = p.tdVy; }
@@ -1996,7 +2002,7 @@ function tdLive(dt){
       p.fallT = 0.4; p.backFall = true; p.vx = p.vy = 0; sfx('tackle');
       if (p === S && !G.tdKnocked && G.t < TD_CELEB){ G.tdKnocked = true; G.knockT = G.t; crowdCut(G.tdCrowd); G.tdCrowd = crowdReact(G.home === T ? 1-T : G.home, G.home === T, true);   /* the home scorer knocked down: the long boo, the touchdown-length one (user, v1.61) */
         sayHaha(); d.hahaT = HAHA_T;   /* (user, v1.34) the first dive that knocks the scorer down gets an automatic HA-ha, whoever made it */
-        if (G.ball.state === 'held' && G.ball.carrier === S){ G.ball = {state:'fall', x:S.x, y:S.y, H0:0.9, t0:G.t || 0, dir:S.facing || 1}; G.armsUp = false; G.tdPile = d; } } } }
+        if (G.ball.state === 'held' && G.ball.carrier === S){ G.ball = {state:'fall', x:S.x, y:S.y, H0:0.9, t0:G.t || 0, dir:S.facing || 1}; G.armsUp = false; G.tdPile = d; G.kEvade = d !== me && !!me && d.team === me.team && rnd() < 0.5;   /* (user, v1.66) your computer teammate who knocked the scorer down tries to get away on half of them */ } } } }
   /* the man who stopped the spike stays down for the rest of the celebration, and so does everyone who piles on him */
   /* (user, v1.14) he can get up and run from the pile. A teammate's dive that reaches him puts him down for good, along with that
      diver; a diver who misses gets up and goes after him again. */
@@ -2162,7 +2168,7 @@ function btnLabel(){
   if (!G) return '';
   if (flopMode()) return 'FLOP';
   if (hornAllowed()) return 'HORN';
-  if (G.phase === 'dead' && G.tdBy && G.tdCtl && G.tdCtl.team !== G.tdBy.team) return G.tdKnocked ? (G.tdCtl.piled ? '' : 'TAUNT') : 'DIVE';   // their touchdown celebration (v1.18)
+  if (G.phase === 'dead' && G.tdBy && G.tdCtl && G.tdCtl.team !== G.tdBy.team) return G.tdKnocked ? (G.tdCtl.piled ? '' : (G.tdPile && G.tdPile.piled) ? 'DIVE' : 'TAUNT') : 'DIVE';   /* (user, v1.66) back to DIVE once your teammate who knocked the scorer down is piled on */   // their touchdown celebration (v1.18)
   if (isHuman(G.off) && ['hwalk','guess','routes'].includes(G.phase)) return 'RESET';   // pre-play decisions (user, v0.36)
   if (G.phase==='guess' && isHuman(G.def) && G.waiting) return 'BLITZ';   // button alone = this DB blitzes (user, v0.61)
   if (G.phase==='presnap' && isHuman(G.off)) return 'HIKE';
