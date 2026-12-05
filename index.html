@@ -144,7 +144,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.75</small>
+    <small id="ver">Version 1.76</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -684,7 +684,8 @@ function crowdOooh(){
     const ng = AC.createGain(); ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(0.05, t + dur*0.3); ng.gain.exponentialRampToValueAtTime(0.0001, t + dur); n.connect(bp); bp.connect(ng); ng.connect(out); n.start(t); n.stop(t+dur+0.1);
     return out; } catch (e) { return null; } }
 /* the drumline, through the music volume (v1.72): "march", the "battle" cadence or the "stick-click groove" (user, v1.69), one in three each */
-function drumline(which){   /* which: 3 = the double-time drive (two-minute warning, user v1.69); none = one of the three at random */
+function drumline(which){ const r = drumline0(which); if (r && AC) BAND_END = Math.max(BAND_END, AC.currentTime + 0.05 + r.len); return r; }   /* remembers when the band will be done (v1.76) */
+function drumline0(which){   /* which: 3 = the double-time drive (two-minute warning, user v1.69); none = one of the three at random */
   if (typeof G !== 'undefined' && G){ G.bandCount = ['formation','hwalk','routes','guess','align','presnap'].includes(G.phase) ? 0 : -1; }   /* between plays: -1, so the next play (the one it plays over) counts as a band play */   /* any band play resets the plays-without-band count (user, v1.71) */
   try { if (!AC || !MUSIC || VOL.music <= 0) return; const t0 = AC.currentTime + 0.05, out = AC.createGain(); out.gain.value = 0.55; out.connect(MUSIC);   /* the band is on the Music slider (user, v1.72; was Crowd) */
     const E = (g, t, pk, a, rel) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(pk, t+a); g.gain.exponentialRampToValueAtTime(0.0001, t+a+rel); };
@@ -716,6 +717,90 @@ function drumline(which){   /* which: 3 = the double-time drive (two-minute warn
     [...P.bd].forEach((c, i) => { if (c >= '1' && c <= '5') bass(t0 + i*s, +c - 1); else if (c === 'U') for (let k = 0; k < 5; k++) bass(t0 + i*s, k, 0.66); });
     [...P.cy].forEach((c, i) => { if (c === 'C') crash(t0 + i*s, 1.2); else if (c === 'c') crash(t0 + i*s, 0.12); });
     return {out, len: Math.max(P.sn.length, P.bd.length)*s};   /* how long the piece is, for the halftime show (user, v1.71) */
+  } catch (e) {} }
+
+/* ---------- the full marching band (user's picks from the band sound board, v1.76): Fight March and Score Hit ----------
+   brass, woodwinds and bells are synthesized: each section is several players a little out of tune and out of time, in a stadium echo.
+   Same code and notes as the sound board. Everything goes through the Music slider. */
+let BAND_END = 0;   /* when the band piece playing now ends (audio clock) */
+const BINST = {
+  tpt:  {wave:'sawtooth', n:4, det:7,  cut:1400, peak:4200, q:1.2, att:0.025, vib:0.006, g:0.035},
+  mel:  {wave:'sawtooth', n:3, det:6,  cut:900,  peak:2400, q:1.0, att:0.035, vib:0.005, g:0.035},
+  tbn:  {wave:'sawtooth', n:3, det:6,  cut:700,  peak:2000, q:1.0, att:0.04,  vib:0.004, g:0.04},
+  tuba: {wave:'sawtooth', n:3, det:5,  cut:320,  peak:700,  q:0.8, att:0.04,  vib:0,     g:0.07},
+  clar: {wave:'square',   n:3, det:6,  cut:1800, peak:2600, q:0.7, att:0.03,  vib:0.004, g:0.018},
+  picc: {wave:'triangle', n:2, det:5,  cut:6000, peak:7000, q:0.5, att:0.03,  vib:0.008, g:0.03},
+};
+const BSEMI = {C:-9, D:-7, E:-5, F:-4, G:-2, A:0, B:2};
+function bhz(n){ const m = n.match(/^([A-G])(#|b)?(-?\d)$/); return 440*Math.pow(2, (BSEMI[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + (+m[3] - 4)*12)/12); }
+function bNote(B, inst, f, t, dur, vel){ const I = BINST[inst], out = AC.createGain(); out.gain.value = vel; out.connect(B.out); out.connect(B.rev);
+  for (let k = 0; k < I.n; k++){ const st = t + Math.random()*0.018, cents = (Math.random()*2-1)*I.det, ff = f*Math.pow(2, cents/1200);
+    const o = AC.createOscillator(); o.type = I.wave; o.frequency.value = ff;
+    if (I.vib && dur > 0.35){ const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = 5 + Math.random(); lg.gain.setValueAtTime(0, st); lg.gain.linearRampToValueAtTime(ff*I.vib, st+0.35); lfo.connect(lg); lg.connect(o.frequency); lfo.start(st); lfo.stop(st+dur+0.2); }
+    const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = I.q;
+    lp.frequency.setValueAtTime(I.cut*0.6, st); lp.frequency.exponentialRampToValueAtTime(I.peak*vel, st+I.att+0.02); lp.frequency.exponentialRampToValueAtTime(Math.max(I.cut, I.peak*0.6*vel), st+I.att+0.18);
+    const g = AC.createGain(); g.gain.setValueAtTime(0.0001, st); g.gain.exponentialRampToValueAtTime(I.g, st+I.att); g.gain.setValueAtTime(I.g*0.85, st+Math.max(I.att, dur-0.06)); g.gain.exponentialRampToValueAtTime(0.0001, st+dur+0.08);
+    o.connect(lp); lp.connect(g); g.connect(out); o.start(st); o.stop(st+dur+0.12); } }
+function bBell(B, f, t, vel){ const out = AC.createGain(); out.gain.value = vel; out.connect(B.out); out.connect(B.rev);
+  [[1, 0.09, 1.2], [2.76, 0.03, 0.4], [5.4, 0.015, 0.15]].forEach(([m, pk, rel]) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = f*m;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(pk, t+0.003); g.gain.exponentialRampToValueAtTime(0.0001, t+rel); o.connect(g); g.connect(out); o.start(t); o.stop(t+rel+0.05); }); }
+/* a part: NOTE/BEATS separated by spaces; chords join notes with +; r = rest; a trailing . = short, ! = accented */
+function bPart(B, inst, t0, bpm, str, vel){ vel = vel || 1; const b = 60/bpm; let t = t0;
+  for (const tok of str.trim().split(/\s+/)){ let [ns, d] = tok.split('/'); let stac = false, acc = false;
+    while (/[.!]$/.test(d)){ if (d.endsWith('.')) stac = true; else acc = true; d = d.slice(0, -1); }
+    const len = (+d)*b;
+    if (ns !== 'r') for (const n of ns.split('+')){ const f = bhz(n), v = vel*(acc ? 1.25 : 1);
+      if (inst === 'bell') bBell(B, f, t, v); else bNote(B, inst, f, t, stac ? Math.min(len*0.5, 0.18) : len*0.92, v); }
+    t += len; }
+  return t - t0; }
+/* the drumline under the band: same drum sounds as the game's cadences (k click, m rimshot added) */
+function bDrums(B, t0, bpm, P){ const out = AC.createGain(); out.gain.value = 0.5; out.connect(B.out);
+  const E = (g, t, pk, a, rel) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(pk, t+a); g.gain.exponentialRampToValueAtTime(0.0001, t+a+rel); };
+  const nz = (t, len, type, f, pk, a, rel) => { const n = AC.createBufferSource(); n.buffer = noiseBuf(len); const fl = AC.createBiquadFilter(); fl.type = type; fl.frequency.value = f; const g = AC.createGain(); E(g, t, pk, a, rel); n.connect(fl); fl.connect(g); g.connect(out); n.start(t); n.stop(t+len); return fl; };
+  const tone = (t, type, f0, f1, ft, pk, a, rel) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t+ft); E(g, t, pk, a, rel); o.connect(g); g.connect(out); o.start(t); o.stop(t+a+rel+0.03); };
+  const snare = (t, v, ac) => { const pk = (ac ? 0.5 : 0.28)*v; nz(t, 0.2, 'highpass', 2200, pk, 0.001, 0.11); tone(t, 'triangle', 420, 300, 0.03, pk*0.7, 0.001, 0.05); };
+  const TEN = [380, 300, 235, 185], BAS = [118, 98, 82, 68, 56];
+  const tenor = (t, i) => { const f = TEN[i]; tone(t, 'sine', f*1.25, f, 0.03, 0.33, 0.002, 0.22); const fl = nz(t, 0.05, 'bandpass', f*3, 0.12, 0.001, 0.03); fl.Q.value = 1.5; };
+  const bass = (t, i, v) => { const f = BAS[i]; tone(t, 'sine', f*1.6, f, 0.04, 0.6*(v||1), 0.003, 0.32); nz(t, 0.04, 'lowpass', 1200, 0.15*(v||1), 0.001, 0.02); };
+  const crash = (t, len) => nz(t, len+0.1, 'highpass', 4000, 0.16, 0.003, len);
+  const s = 60/bpm/4;
+  [...(P.sn||'')].forEach((c, i) => { const t = t0 + i*s; if (c === 'x') snare(t, 1, true); else if (c === 'o') snare(t, 0.8); else if (c === 'g') snare(t, 0.4);
+    else if (c === 'f'){ snare(t-0.025, 0.4); snare(t, 1, true); }
+    else if (c === 'r') for (let x = 0; x < s*4; x += 1/36) snare(t + x, 0.35*(0.5 + 0.7*x/(s*4))); });
+  [...(P.tn||'')].forEach((c, i) => { if (c >= '1' && c <= '4') tenor(t0 + i*s, +c - 1); });
+  [...(P.bd||'')].forEach((c, i) => { if (c >= '1' && c <= '5') bass(t0 + i*s, +c - 1); else if (c === 'U') for (let k = 0; k < 5; k++) bass(t0 + i*s, k, 0.66); });
+  [...(P.cy||'')].forEach((c, i) => { if (c === 'C') crash(t0 + i*s, 1.2); else if (c === 'c') crash(t0 + i*s, 0.12); });
+  return Math.max((P.sn||'').length, (P.bd||'').length)*s; }
+const BANDP = {
+  fight: [132, [
+    ['tpt',  'Bb4/1 C5/.5 D5/.5 F5/1 D5/1 Eb5/1 D5/.5 C5/.5 Bb4/2 C5/1 D5/.5 Eb5/.5 F5/1 G5/1 F5/1 Eb5/.5 D5/.5 C5/2 Bb4/1 C5/.5 D5/.5 F5/1 Bb5/1 A5/1 G5/.5 F5/.5 Eb5/1 C5/1 D5/1 F5/1 Eb5/1 C5/1 Bb4/2! Bb4+D5+F5/2!'],
+    ['mel',  'r/4 G4/.5 F4/.5 Eb4/1 F4/2 r/4 Bb4/.5 A4/.5 G4/1 A4/2 r/4 C5/.5 Bb4/.5 A4/1 G4/1 A4/1 Bb4/1 A4/1 G4/1 A4/1 F4/2 F4+Bb4/2'],
+    ['clar', 'D5/.5 F5/.5 Bb5/.5 F5/.5 D5/.5 F5/.5 Bb5/.5 F5/.5 Eb5/.5 G5/.5 C6/.5 G5/.5 D5/.5 F5/.5 Bb5/1 C5/.5 Eb5/.5 A5/.5 Eb5/.5 F5/.5 A5/.5 C6/.5 A5/.5 Eb5/.5 G5/.5 C6/.5 G5/.5 F5/.5 A5/.5 C6/1 D5/.5 F5/.5 Bb5/.5 F5/.5 D5/.5 F5/.5 D6/.5 Bb5/.5 Eb5/.5 G5/.5 C6/.5 G5/.5 F5/.5 A5/.5 C6/1 Bb5/1 C6/1 A5/1 F5/1 D5/2 D5+F5/2', 0.8],
+    ['tbn',  'Bb3/1. D4/1. Bb3/1. D4/1. Eb4/1. G4/1. Bb3/1. D4/1. A3/1. C4/1. F3/1. A3/1. C4/1. Eb4/1. F3/1. A3/1. Bb3/1. D4/1. Bb3/1. D4/1. Eb4/1. G4/1. C4/1. Eb4/1. F3/1 A3/1 C4/1 Eb4/1 D4/2! D4+F4/2!'],
+    ['tuba', 'Bb2/1. F2/1. Bb2/1. F2/1. Eb2/1. Bb2/1. Bb2/1. F2/1. F2/1. C3/1. F2/1. C3/1. F2/1. A2/1. F2/1. C3/1. Bb2/1. F2/1. Bb2/1. D3/1. Eb3/1. Bb2/1. C3/1. A2/1. F2/1 G2/1 A2/1 F2/1 Bb2/2! Bb1/2!'],
+    ['bell', 'Bb5/2 F5/2 Eb6/2 Bb5/2 C6/2 F6/2 Eb6/2 C6/2 Bb5/2 F6/2 Eb6/2 C6/2 D6/1 F6/1 Eb6/1 C6/1 Bb5/2 Bb5+F6/2', 0.7],
+  ], { sn:'x...o.goo...o.gox...o.goo...r...x...o.goo...o.gox...o.goo...r...x...o.goo...o.gox...o.goo...r...x.x.x.x.o.o.o.o.r...r...x...x...',
+       bd:'1...2...1...2...1...2...1...2...3...4...3...4...3...4...3...4...1...2...1...2...1...2...1...2...5...4...3...2...U.......U.......',
+       cy:'C...............c...............C...............c...............C...............c...............c...c...c...c...C.......C.......' }],
+  tdhit: [120, [
+    ['tpt',  'F5/.5! r/.25 F5/.25! r/.5 F5/.5! r/1 Bb5/.5! r/.5 Bb4+D5+F5+Bb5/4!'],
+    ['tbn',  'D4/.5! r/.25 D4/.25! r/.5 D4/.5! r/1 F4/.5! r/.5 Bb3+D4+F4/4!'],
+    ['mel',  'Bb4/.5! r/.25 Bb4/.25! r/.5 Bb4/.5! r/1 D5/.5! r/.5 F4+Bb4+D5/4!'],
+    ['tuba', 'Bb2/.5! r/.25 Bb2/.25! r/.5 Bb2/.5! r/1 F2/.5! r/.5 Bb1/4!'],
+    ['bell', 'r/4 Bb5+D6+F6/4'],
+  ], { sn:'x..x..x.r...r...x...............', bd:'U..U..U.1.2.3.4.U...............', cy:'C.......c.......C...............' }]
+};
+/* play a band piece now, or at time 'at' (audio clock). Returns {out, len} like drumline() */
+function bandPiece(name, at){
+  try { if (!AC || !MUSIC || VOL.music <= 0) return; const [bpm, parts, P] = BANDP[name];
+    const t0 = Math.max(AC.currentTime + 0.05, at || 0), out = AC.createGain(); out.gain.value = 0.55; out.connect(MUSIC);
+    const rev = AC.createConvolver(), rl = Math.floor(AC.sampleRate*1.8), ir = AC.createBuffer(2, rl, AC.sampleRate);
+    for (let c = 0; c < 2; c++){ const d = ir.getChannelData(c); for (let i = 0; i < rl; i++) d[i] = (Math.random()*2-1)*Math.pow(1-i/rl, 2.5)*(i < AC.sampleRate*0.02 ? 0 : 1); }
+    rev.buffer = ir; const rg = AC.createGain(); rg.gain.value = 0.28; rev.connect(rg); rg.connect(out);
+    const B = {out, rev}; let len = 0;
+    for (const [inst, str, vel] of parts) len = Math.max(len, bPart(B, inst, t0, bpm, str, vel));
+    if (P) len = Math.max(len, bDrums(B, t0, bpm, P));
+    BAND_END = Math.max(BAND_END, t0 + len); return {out, len: len + (t0 - AC.currentTime)};
   } catch (e) {} }
 /* fireworks over the stadium when the home team wins: launch whistles, booms and crackle (Effects volume) */
 function fireworkBoom(t){ try { if (!AC || !FX || VOL.fx <= 0) return;
@@ -1844,6 +1929,7 @@ function endPlay(type, info){
     case 'DOWN': { if (info.sack) G.stats.sack++;
       const x = clamp(info.x, 10.5, 109.5), gain = (x-G.los)*d, g = Math.round(gain);
       text = info.sack ? 'SACK!' : (g>0?'+':'')+g+' YARDS';
+      if (G.off === G.home && !info.sack && g >= 20) scoreHit();   /* a home offensive play of 20+ yards that doesn't score: the band's Score Hit (user, v1.76) */
       G.los = x; sub = advanceDowns(gain); break; }
   }
   /* NFL-style (user, v1.21): the clock stops between plays after a score, an incomplete pass, a change of possession
@@ -1881,6 +1967,8 @@ function playStats(type, info, bc){ if (!G.ts) return; const off = G.off, def = 
    clock stops at the first dead ball at or under 2:00, and starts again at the snap. */
 /* time of possession: game-clock time that runs off while a team has the ball (after a turnover, the return counts for the team that got it) (user, v1.73) */
 function topAdd(t, sec){ if (G.ts && t != null && sec > 0) G.ts[t].top += sec; }
+/* Score Hit: at the end of the play, or if the band is already playing, right after it finishes. Counts as a band play (resets the 3-play count) */
+function scoreHit(){ if (!AC) return; const r = bandPiece('tdhit', BAND_END > AC.currentTime ? BAND_END : 0); if (r) G.bandCount = -1; }
 function twoMinDue(){ return G.quarter % 2 === 0 && !G.twoMinDone && G.clock > 0; }
 function twoMinWarn(){ G.twoMinShow = false; banner('TWO MINUTE WARNING', '', 2.2); sfx('whistle', 2); G.bandCount = ['formation','hwalk','routes','guess','align','presnap'].includes(G.phase) ? 0 : -1; setTimeout(() => drumline(3), 1200); }   /* the drumline plays the double-time drive after every two-minute warning, starting as the 1.1 s whistle ends (user, v1.69) */
 function nextPlay(){
@@ -2865,9 +2953,11 @@ $('fstats').addEventListener('click', () => showStats('final'));
 /* (user, v1.71) halftime: the game stops on a Halftime stats screen while the band plays every piece in the game at random, one after another,
    2 s apart, no repeat until all four have played; START SECOND HALF ends the show (the band fades out) and play goes on */
 const HALF = {on:false, bag:[], timer:null, cur:null};
-function halfNext(){ if (!HALF.on) return; if (!HALF.bag.length){ HALF.bag = [0,1,2,3]; for (let i = 3; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [HALF.bag[i], HALF.bag[j]] = [HALF.bag[j], HALF.bag[i]]; } }
+function halfNext(){ if (!HALF.on) return;
+  if (HALF.first){ HALF.first = false; const r = bandPiece('fight'); HALF.cur = r || null; HALF.timer = setTimeout(halfNext, ((r && r.len) || 3)*1000 + 2000); return; }   /* the halftime theme, Fight March, plays first (user, v1.76) */
+  if (!HALF.bag.length){ HALF.bag = [0,1,2,3]; for (let i = 3; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [HALF.bag[i], HALF.bag[j]] = [HALF.bag[j], HALF.bag[i]]; } }
   const r = drumline(HALF.bag.shift()); HALF.cur = r || null; HALF.timer = setTimeout(halfNext, ((r && r.len) || 3)*1000 + 2000); }
-function showHalftime(){ G.paused = true; btnUp(); setPad(null); showStats(null); HALF.on = true; HALF.bag = []; halfNext(); }
+function showHalftime(){ G.paused = true; btnUp(); setPad(null); showStats(null); HALF.on = true; HALF.first = true; HALF.bag = []; halfNext(); }
 $('shalf').addEventListener('click', () => { HALF.on = false; clearTimeout(HALF.timer);
   try { if (HALF.cur && HALF.cur.out){ const g = HALF.cur.out.gain, t = AC.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t+0.3); } } catch (e) {}
   HALF.cur = null; $('stats').hidden = true; if (G){ G.paused = false; banner('HALFTIME', TEAM[G.poss].name+' BALL'); } });
