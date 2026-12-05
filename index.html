@@ -153,7 +153,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.78</small>
+    <small id="ver">Version 1.79</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -1750,7 +1750,7 @@ function doBlocks(){
     if ((o.imm.get(b)||0) > 0 || dist(b,o) > BLOCK_R) continue;   // immune only to the player who just blocked him
     if (b.blockedT > 0 || o.blockedT > 0) continue;                 // a player already in a block can't block, or be blocked by, anyone else (user, v0.92)
     if (o.slip === b) continue;                                       // still in the contact he avoided
-    if (G.reward && o.role === 'DL' && o.team === G.def){ o.slip = b; o.spinT = 0.4; continue; }   // the defense guessed every route: its linemen beat every block this play (user, v1.20)
+    if (G.reward && (o.role === 'DL' || o === G.lb) && o.team === G.def){ o.slip = b; o.spinT = 0.4; continue; }   /* the defense guessed every route: its linemen (user, v1.20) and its linebacker, computer's or yours (user, v1.79), beat every block this play */
     if (o.beatsFirst){ o.beatsFirst = false; o.slip = b; o.spinT = 0.4; continue; }  // he avoids the initial block only (user, v0.20), with a spin move (user, v0.29)
     o.slowT = 1.5; b.slowT = 1.5; o.blockedT = 1.5; b.blockedT = 1.5; o.imm.set(b, lineVsLine(b,o) ? 2.25 : 3.5); o.blockWith = b; b.blockWith = o; G.stats.blocks++;   // both players are engaged in the block for 1.5 s (user, v0.72; was 1 s); same blocker locked out until 2 s after it ends
   }
