@@ -144,7 +144,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.76</small>
+    <small id="ver">Version 1.77</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -1970,7 +1970,7 @@ function topAdd(t, sec){ if (G.ts && t != null && sec > 0) G.ts[t].top += sec; }
 /* Score Hit: at the end of the play, or if the band is already playing, right after it finishes. Counts as a band play (resets the 3-play count) */
 function scoreHit(){ if (!AC) return; const r = bandPiece('tdhit', BAND_END > AC.currentTime ? BAND_END : 0); if (r) G.bandCount = -1; }
 function twoMinDue(){ return G.quarter % 2 === 0 && !G.twoMinDone && G.clock > 0; }
-function twoMinWarn(){ G.twoMinShow = false; banner('TWO MINUTE WARNING', '', 2.2); sfx('whistle', 2); G.bandCount = ['formation','hwalk','routes','guess','align','presnap'].includes(G.phase) ? 0 : -1; setTimeout(() => drumline(3), 1200); }   /* the drumline plays the double-time drive after every two-minute warning, starting as the 1.1 s whistle ends (user, v1.69) */
+function twoMinWarn(){ G.twoMinShow = false; G.bigBanner = {text:'TWO MINUTE WARNING', t:0, dur:3.5};   /* big, across the middle of the field, 3.5 s (user, v1.77; was the top strip for 2.2 s) */ sfx('whistle', 2); G.bandCount = ['formation','hwalk','routes','guess','align','presnap'].includes(G.phase) ? 0 : -1; setTimeout(() => drumline(3), 1200); }   /* the drumline plays the double-time drive after every two-minute warning, starting as the 1.1 s whistle ends (user, v1.69) */
 function nextPlay(){
   if (G.twoMinShow && G.clock > 0) twoMinWarn();
   if (G.otOver){ G.phase = 'gameover'; G.banner = null; showFinal(); return; }
@@ -2220,7 +2220,11 @@ function update(dt){
       else if (G.clock <= 0){ G.clockRun = false; nextPlay(); } }   // time ran out before the snap: the quarter (or the game) ends right there (user, v1.25)
     chantTick(on && !G.paused && (G.down === 3 || G.down === 4) && G.def === G.home && ['formation','hwalk','routes','guess','align','presnap'].includes(G.phase)); }
   if (!G || G.paused) { input.btnEdge = input.btnUpEdge = false; input.dirEdge = null; input.throwEdge = null; input.formKey = null; return; }
+  /* (user, v1.77) the button skips the two-minute warning banner: it goes away right then, and that press (and its release) does nothing else */
+  if (G.bigBanner && input.btnEdge){ G.bigBanner = null; input.btnEdge = false; G.bbSwallow = true; }
+  if (G.bbSwallow && input.btnUpEdge){ input.btnUpEdge = false; G.bbSwallow = false; }
   if (G.banner){ G.banner.t += dt; if (G.banner.t > G.banner.dur) G.banner = null; }
+  if (G.bigBanner){ G.bigBanner.t += dt; if (G.bigBanner.t > G.bigBanner.dur) G.bigBanner = null; }
   if (G.catchFlash) G.catchFlash = Math.max(0, G.catchFlash - dt);
   switch(G.phase){
     case 'formation': case 'hwalk': case 'guess': case 'routes':
@@ -2887,6 +2891,13 @@ function draw(){
       ctx.strokeText(bn.sub, x, y); ctx.fillStyle = '#ffd23f'; ctx.fillText(bn.sub, x, y); } ctx.lineJoin = 'miter';
     ctx.globalAlpha = 1;
   }
+  /* (user, v1.77) the big banner (two-minute warning): a band across the middle of the field in the banners' colors, large lettering, popping in, 3.5 s */
+  if (G.bigBanner){ const bb = G.bigBanner, a = Math.min(1, bb.t*6, Math.max(0, (bb.dur-bb.t)*4)), pop = 1 + 0.25*Math.max(0, 1 - bb.t*5);
+    const cy = FIELD_TOP + (FIELD_BOT - FIELD_TOP)/2, hh = 68;
+    ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = C.hud; ctx.fillRect(0, cy - hh/2, W, hh);   /* same colors as the other banners: HUD blue, white letters with a black outline (user, v1.77) */
+    ctx.translate(W/2, cy + 2); ctx.scale(pop, pop); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    ctx.font = '400 40px "Bungee","Arial Black",sans-serif'; ctx.lineWidth = 6; ctx.strokeStyle = '#000'; ctx.strokeText(bb.text, 0, 0); ctx.fillStyle = '#fff'; ctx.fillText(bb.text, 0, 0);
+    ctx.restore(); }
   /* (user, v1.43) the version, small in the bottom right corner during play */
   { const v = document.getElementById('ver'); if (v){ ctx.save(); ctx.font = '700 10px Arial,sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
     ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillText(v.textContent, W - 44, H - 3);   /* moved in from the corner so rounded phone screens don't cut it off (user, v1.59) */ ctx.restore(); } }
