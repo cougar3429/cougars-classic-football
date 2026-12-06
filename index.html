@@ -153,7 +153,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.80</small>
+    <small id="ver">Version 1.81</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -550,9 +550,9 @@ function fingerWhistle(st, out){ const f = 2300 + Math.random()*1200, r = Math.r
            : r < 0.7 ? [[0,f],[0.45+Math.random()*0.3,f*1.01],[0.7+Math.random()*0.3,f*0.7]]   // holds, then drops
            : [[0,f*0.9],[0.25,f*1.1],[0.5,f*0.95],[0.75,f*1.1]];                          // warbles
   crowdWhistle(st, pts, 0.032 + Math.random()*0.02, out); }   // about 35% quieter (user, v1.12)
-function crowdCheer(big, fd){   // fd: a first down gets a 4 s cheer (user, v1.05)   // crowd roar; a touchdown gets the long one with a couple of horn blasts
+function crowdCheer(big, fd, at){   /* at: start later, on the audio clock (v1.81, CHARGE!'s cheer) */   // fd: a first down gets a 4 s cheer (user, v1.05)   // crowd roar; a touchdown gets the long one with a couple of horn blasts
   try { if (!AC || !CROWD || VOL.crowd <= 0) return null;
-    const t = AC.currentTime, out = AC.createGain(); out.connect(CROWD);   // its own bus, so it can be cut off (v1.11)
+    const t = Math.max(AC.currentTime, at || 0), out = AC.createGain(); out.connect(CROWD);   // its own bus, so it can be cut off (v1.11)
     const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 0.7;
     /* a touchdown's roar lasts 5 s (user, v1.03; was 2.5 s) */
     const L = big ? 7 : fd ? 4 : 2 + Math.random();   // touchdown 7 s (user, v1.05), first down / sack 4 s, other good plays 2-3 s (user, v1.07)
@@ -703,7 +703,11 @@ function crowdOooh(){
     const ng = AC.createGain(); ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(0.05, t + dur*0.3); ng.gain.exponentialRampToValueAtTime(0.0001, t + dur); n.connect(bp); bp.connect(ng); ng.connect(out); n.start(t); n.stop(t+dur+0.1);
     return out; } catch (e) { return null; } }
 /* the drumline, through the music volume (v1.72): "march", the "battle" cadence or the "stick-click groove" (user, v1.69), one in three each */
-function drumline(which){ const r = drumline0(which); if (r && AC) BAND_END = Math.max(BAND_END, AC.currentTime + 0.05 + r.len); return r; }   /* remembers when the band will be done (v1.76) */
+/* which piece: none = random from the rotation (one in five); a number = asked for (halftime, game over): 0-3 drumline, 4 stomp, 5 CHARGE! 3 tiers + cheer
+   (user, v1.81: CHARGE! 3 tiers + cheer replaces CHARGE! once and twice) */
+function bandKeyFor(which){ return which == null ? ['d0','d1','d2','stomp','charge3','herewego'][Math.floor(Math.random()*6)] : ['d0','d1','d2','d3','stomp','charge3','herewego'][which]; }   /* + Here We Go (v1.81): one in six; 6 = Here We Go */
+function drumline(which){ if (typeof G !== 'undefined' && G) G.bandCount = ['formation','hwalk','routes','guess','align','presnap'].includes(G.phase) ? 0 : -1;   /* any band play resets the count (v1.71) */
+  return bandPlay(bandKeyFor(which)); }
 function drumline0(which){   /* which: 3 = the double-time drive (two-minute warning, user v1.69); none = one of the three at random */
   if (typeof G !== 'undefined' && G){ G.bandCount = ['formation','hwalk','routes','guess','align','presnap'].includes(G.phase) ? 0 : -1; }   /* between plays: -1, so the next play (the one it plays over) counts as a band play */   /* any band play resets the plays-without-band count (user, v1.71) */
   try { if (!AC || !MUSIC || VOL.music <= 0) return; const t0 = AC.currentTime + 0.05, out = AC.createGain(); out.gain.value = 0.55; out.connect(MUSIC);   /* the band is on the Music slider (user, v1.72; was Crowd) */
@@ -793,6 +797,16 @@ function bDrums(B, t0, bpm, P){ const out = AC.createGain(); out.gain.value = 0.
   [...(P.cy||'')].forEach((c, i) => { if (c === 'C') crash(t0 + i*s, 1.2); else if (c === 'c') crash(t0 + i*s, 0.12); });
   return Math.max((P.sn||'').length, (P.bd||'').length)*s; }
 const BANDP = {
+  /* Here We Go (user's final version, v1.81): C C C | A G | C C C at 140 bpm, twice, two loud stadium claps at the end of each line, no brass finish */
+  herewego: [140, [
+    ['tpt',  'C5/.5 C5/.5 C5/1! A4/1 G4/1 C5/.5 C5/.5 C5/1! r/2 C5/.5 C5/.5 C5/1! A4/1 G4/1 C5/.5 C5/.5 C5/1! r/2', 1],
+    ['mel',  'G4/.5 G4/.5 G4/1! r/2 G4/.5 G4/.5 G4/1! r/2 G4/.5 G4/.5 G4/1! r/2 G4/.5 G4/.5 G4/1! r/2', 0.85],
+    ['clar', 'C6/.5 C6/.5 C6/1 A5/1 G5/1 C6/.5 C6/.5 C6/1 r/2 C6/.5 C6/.5 C6/1 A5/1 G5/1 C6/.5 C6/.5 C6/1 r/2', 0.6],
+    ['tbn',  'C3+G3/1 C3+G3/1 F3/1 E3/1 C3+G3/1 C3+G3/1 r/2 C3+G3/1 C3+G3/1 F3/1 E3/1 C3+G3/1 C3+G3/1 r/2', 0.95],
+    ['tuba', 'C2/1 G1/1 C2/1 G1/1 C2/1 G1/1 r/2 C2/1 G1/1 C2/1 G1/1 C2/1 G1/1 r/2', 1],
+  ], { sn:'r...x...x...x...o.o.x...........r...x...x...x...o.o.x...........', bd:'1...3...1...3...1...3...........1...3...1...3...1...3...........', cy:'C...............................c...............................' },
+  (B, t0) => { const rv = bCrowdRev(), rg = AC.createGain(); rg.gain.value = 0.35; rv.connect(rg); rg.connect(B.out); B.crev = rv; [6, 7, 14, 15].forEach(bt => bClap(B, t0 + bt*60/140, 2.2)); }],
+  charge3: [198, [], null, (B, t0) => bCharge3(B, t0)],
   charge1: [198, [], null, (B, t0) => bCharge(B, t0, false)],
   charge2: [198, [], null, (B, t0) => bCharge(B, t0, true)],
   stomp: [120, [
@@ -844,7 +858,7 @@ function bHey(B, t, o){ const bus = AC.createGain(); bus.gain.value = 0.85*(o.vo
     osc.connect(lp); lp.connect(og); bank.forEach(x => og.connect(x)); osc.start(s0); osc.stop(s0+dur+1.0); }   /* no vibrato: it's a shout */
   if (o.roar){ const n = AC.createBufferSource(); n.buffer = noiseBuf(dur+0.4); const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 0.5;
     const rg = AC.createGain(); rg.gain.value = 0.0001; env(rg, t-0.05, 0.12, o.roar, dur+0.25); n.connect(bp); bp.connect(rg); rg.connect(bus); n.start(t); n.stop(t+dur+0.4); } }
-function bClap(B, t){ const bus = AC.createGain(); bus.gain.value = 1; bus.connect(B.out); bus.connect(B.crev);
+function bClap(B, t, mul){ const bus = AC.createGain(); bus.gain.value = mul || 1; bus.connect(B.out); bus.connect(B.crev);
   for (let k = 0; k < 60; k++){ const st = t + (Math.random()-0.5)*0.06 + Math.abs(Math.random()-0.5)*0.03;
     const fl = AC.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = 900 + Math.random()*1400; fl.Q.value = 1.1;
     const n = AC.createBufferSource(); n.buffer = noiseBuf(0.07); const g = AC.createGain(); g.gain.value = 0.0001; env(g, Math.max(AC.currentTime, st), 0.002, 0.3, 0.055);
@@ -871,8 +885,25 @@ function bCharge(B, t0, twice){ const bpm = 198, b = 60/bpm;
   bDrums(B, t0, bpm, {sn:'r...r...', bd:'........', cy:'........'});
   call(t0 + 2*b, false); if (twice) call(t0 + 9.5*b, true);
   return (twice ? 16 : 8.5)*b + 1.2; }
+/* ---------- CHARGE! in three tiers (user's pick, v1.81): the call three times, each a whole step higher, then the brass finish
+   (the call's last note, then up a 4th to the home note, held), and the crowd's 4-second cheer as that note hits (on the Crowd slider) ---------- */
+function bCharge3(B, t0){ const bpm = 198, b = 60/bpm;
+  const T = (str, sh) => str.split(' ').map(tok => { const [ns, d] = tok.split('/'); if (ns === 'r') return tok;
+      return ns.split('+').map(n => { const m = n.match(/^([A-G])(#|b)?(-?\d)$/); const st = (BSEMI[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + (+m[3] - 4)*12) + sh + 9;
+        return ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'][((st % 12) + 12) % 12] + (4 + Math.floor(st/12)); }).join('+') + '/' + d; }).join(' ');
+  const call = (at, sh, vel) => { bPart(B, 'tpt', at, bpm, T('G4/.5 C5/.5 E5/.5 G5/1.5! E5/.5 G5/3!', sh), vel); bPart(B, 'mel', at, bpm, T('E4/.5 G4/.5 C5/.5 E5/1.5! C5/.5 E5/3!', sh), vel);
+    bPart(B, 'tbn', at, bpm, T('C3/.5 E3/.5 G3/.5 C4/1.5! G3/.5 C4+E4/3!', sh), vel); bPart(B, 'tuba', at, bpm, T('C2/1.5 C2/1.5! G1/.5 C2/3!', sh), vel); bPart(B, 'bell', at, bpm, T('r/1.5 G5/1.5 r/.5 C6+G6/3', sh), 0.7);
+    bDrums(B, at, bpm, {sn:'x.x.x.x.....x.x.r...r...x...', bd:'U.U.U.U.....U.U.U.......U...', cy:'........C...............C...'}); };
+  bDrums(B, t0, bpm, {sn:'r...r...', bd:'........', cy:'........'});
+  call(t0 + 2*b, 0, 1); call(t0 + 9.5*b, 2, 1.1); call(t0 + 17*b, 4, 1.2);
+  const f = t0 + 24.5*b;
+  bPart(B, 'tpt', f, bpm, 'B5/1! E5+G#5+B5+E6/4!', 1.25); bPart(B, 'mel', f, bpm, 'G#5/1! B4+E5+G#5/4!', 1.2); bPart(B, 'tbn', f, bpm, 'B3+D#4/1! E3+B3+E4/4!', 1.2);
+  bPart(B, 'tuba', f, bpm, 'B1/1! E1+E2/4!', 1.2); bPart(B, 'clar', f, bpm, 'B5/1 E6/4', 0.8); bPart(B, 'picc', f, bpm, 'B6/1 E7/4', 0.6); bPart(B, 'bell', f, bpm, 'B5/1 E6+B6/4', 0.8);
+  bDrums(B, f, bpm, {sn:'x...r...r...r...x...', bd:'U...U...........U...', cy:'c...C...............'});
+  BCHEER = f + b; crowdCheer(false, true, f + b);   /* BCHEER: where the cheer goes, for the pre-built copy */
+  return 29.5*b + 1.2; }
 /* play a band piece now, or at time 'at' (audio clock). Returns {out, len} like drumline() */
-function bandPiece(name, at){
+function bandPieceLive(name, at){
   try { if (!AC || !MUSIC || VOL.music <= 0) return; const [bpm, parts, P] = BANDP[name];
     const t0 = Math.max(AC.currentTime + 0.05, at || 0), out = AC.createGain(); out.gain.value = 0.55; out.connect(MUSIC);
     const rev = AC.createConvolver(), rl = Math.floor(AC.sampleRate*1.8), ir = AC.createBuffer(2, rl, AC.sampleRate);
@@ -884,6 +915,34 @@ function bandPiece(name, at){
     if (BANDP[name][3]){ const x = BANDP[name][3](B, t0); if (typeof x === 'number') len = Math.max(len, x); }
     BAND_END = Math.max(BAND_END, t0 + len); return {out, len: len + (t0 - AC.currentTime)};
   } catch (e) {} }
+
+/* ---------- (user, v1.81) the band, pre-built: every piece is built once, quietly in the background after you tap START, and then
+   played like a recording. Building them live while playing was too much work for a phone (static, or silence). Until a piece is
+   built, it plays live as before. The stomp is built 3 times so its crowd HAY!s still vary. Pieces start with no extra delay. ---------- */
+const BCACHE = {}; let BAKING = false, BCHEER = null;
+const BAKE_LIST = [['d1', 1], ['d0', 1], ['d2', 1], ['stomp', 3], ['charge3', 1], ['herewego', 1], ['d3', 1], ['tdhit', 1], ['fight', 1]];
+function bandLive(key, at){ return /^d\d$/.test(key) ? drumline0(+key[1]) : bandPieceLive(key, at); }
+async function bakeOne(key){ const SR = 44100, off = new OfflineAudioContext(1, SR*20, SR);
+  const sv = {AC, MUSIC, CROWD, vol: VOL.music, BE: BAND_END, bc: (typeof G !== 'undefined' && G) ? G.bandCount : undefined}; let r, cheer;
+  AC = off; MUSIC = off.createGain(); MUSIC.connect(off.destination); CROWD = null; VOL.music = 1; BCHEER = null;
+  try { r = bandLive(key); cheer = BCHEER; }
+  finally { AC = sv.AC; MUSIC = sv.MUSIC; CROWD = sv.CROWD; VOL.music = sv.vol; BAND_END = sv.BE; if (sv.bc !== undefined && G) G.bandCount = sv.bc; }
+  if (!r) return; const full = await off.startRendering(), L = Math.min(full.length, Math.ceil((r.len + 2)*SR));
+  const buf = new AudioBuffer({length: L, numberOfChannels: 1, sampleRate: SR}); buf.copyToChannel(full.getChannelData(0).subarray(0, L), 0);
+  (BCACHE[key] = BCACHE[key] || []).push({buf, len: r.len, cheer}); }
+async function bakeAll(){ if (BAKING || typeof OfflineAudioContext === 'undefined') return; BAKING = true;
+  for (const [key, n] of BAKE_LIST) for (let i = 0; i < n; i++){ try { await bakeOne(key); } catch (e) {} await new Promise(res => setTimeout(res, 250)); } }
+/* play a piece: the pre-built copy if it's ready, otherwise live. at = start later (audio clock). Returns {out, len} */
+function bandPlay(key, at){ let r;
+  try { if (!AC || !MUSIC || VOL.music <= 0) return; const bs = BCACHE[key];
+    if (bs && bs.length){ const bb = bs[Math.floor(Math.random()*bs.length)], t0 = Math.max(AC.currentTime + 0.05, at || 0), out = AC.createGain(); out.connect(MUSIC);
+      const src = AC.createBufferSource(); src.buffer = bb.buf; src.connect(out); src.start(t0);
+      if (bb.cheer != null) crowdCheer(false, true, t0 + bb.cheer);
+      r = {out, len: bb.len + (t0 - AC.currentTime)}; }
+    else r = bandLive(key, at);
+  } catch (e) {}
+  if (r && AC) BAND_END = Math.max(BAND_END, AC.currentTime + r.len); return r; }
+function bandPiece(name, at){ return bandPlay(name, at); }
 /* fireworks over the stadium when the home team wins: launch whistles, booms and crackle (Effects volume) */
 function fireworkBoom(t){ try { if (!AC || !FX || VOL.fx <= 0) return;
     const l = AC.createOscillator(), lg = AC.createGain(); l.type = 'sine'; l.frequency.setValueAtTime(900, t-0.5); l.frequency.exponentialRampToValueAtTime(2200, t); lg.gain.setValueAtTime(0.0001, t-0.5); lg.gain.exponentialRampToValueAtTime(0.04, t-0.45); lg.gain.exponentialRampToValueAtTime(0.0001, t); l.connect(lg); lg.connect(FX); l.start(t-0.5); l.stop(t+0.02);
@@ -2303,7 +2362,8 @@ function update(dt){
       else if (!G.inForm){ G.inForm = true; G.bandCount = G.bandCount || 0;
         if (G.driveBand) G.driveBand = false;   /* the band already played as this home drive started: that's this play's band */
         else { const chant = (G.down === 3 || G.down === 4) && G.def === G.home, twoMinSoon = twoMinDue() && G.clock - PLAY_CLOCK <= 120;
-          if (G.bandCount >= 3 && !chant && !twoMinSoon) drumline(); else G.bandCount++; } } }
+          if (G.down === 2 && G.off === G.home && Math.random() < 0.5){ bandPiece('charge3'); G.bandCount = 0; }   /* (user, v1.81) CHARGE! (3 tiers) on half the home team's 2nd downs on offense, as formation selection starts; it wins over the band */
+          else if (G.bandCount >= 3 && !chant && !twoMinSoon) drumline(); else G.bandCount++; } } }
     if (G && G.clockRun && !G.paused && ['formation','hwalk','routes','align','presnap'].includes(G.phase)){
       /* (user, v1.65) play clock: at most PLAY_CLOCK game seconds run off while a team gets ready; then the game clock stops until the snap (both teams) */
       const due = twoMinDue(), c0 = G.clock, run = Math.min(dt*CLOCK_SCALE, Math.max(0, PLAY_CLOCK - (G.prepUsed || 0))); G.prepUsed = (G.prepUsed || 0) + run; G.clock = Math.max(0, G.clock - run); topAdd(G.off, c0 - G.clock); if (c0 > 0 && G.clock <= 0) sfx('buzzer');   // the arena buzzer at 0:00 (user, v1.57)
@@ -3001,6 +3061,7 @@ function startGame(){
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // so Space doesn't re-press a menu button
   ['title','final','how'].forEach(id => $(id).hidden = true);
   tossStart('start');   /* the coin toss decides who gets the ball first (user, v1.78) */
+  if (!DEMO) setTimeout(bakeAll, 500);   /* start pre-building the band in the background (v1.81) */
 }
 /* v0.59 fix: switching apps drops Chrome out of full screen, and a page is only allowed to go back to full screen on a tap
    or key press. So while a game is going, the first tap or key press after coming back puts it in full screen again. */
@@ -3089,7 +3150,7 @@ $('fstats').addEventListener('click', () => showStats('final'));
 const HALF = {on:false, bag:[], timer:null, cur:null};
 function halfNext(){ if (!HALF.on) return;
   if (HALF.first){ HALF.first = false; const r = bandPiece('fight'); HALF.cur = r || null; HALF.timer = setTimeout(halfNext, ((r && r.len) || 3)*1000 + 2000); return; }   /* the halftime theme, Fight March, plays first (user, v1.76) */
-  if (!HALF.bag.length){ HALF.bag = [0,1,2,3,4,5,6]; for (let i = 6; i > 0; i--){   /* 4 = the Arena Stomp (v1.78); 5, 6 = CHARGE! once and twice (v1.80) */ const j = Math.floor(Math.random()*(i+1)); [HALF.bag[i], HALF.bag[j]] = [HALF.bag[j], HALF.bag[i]]; } }
+  if (!HALF.bag.length){ HALF.bag = [0,1,2,3,4,5,6]; for (let i = 6; i > 0; i--){   /* 6 = Here We Go (v1.81) */   /* 4 = the Arena Stomp (v1.78); 5 = CHARGE! 3 tiers + cheer (v1.81, replacing CHARGE! once and twice) */ const j = Math.floor(Math.random()*(i+1)); [HALF.bag[i], HALF.bag[j]] = [HALF.bag[j], HALF.bag[i]]; } }
   const r = drumline(HALF.bag.shift()); HALF.cur = r || null; HALF.timer = setTimeout(halfNext, ((r && r.len) || 3)*1000 + 2000); }
 function showHalftime(){ G.paused = true; btnUp(); setPad(null); showStats(null); HALF.on = true; HALF.first = true; HALF.bag = []; halfNext(); }
 $('shalf').addEventListener('click', () => { HALF.on = false; clearTimeout(HALF.timer);
@@ -3106,9 +3167,9 @@ function showFinal(){
   postStart(fw);
 }
 /* (user, v1.80) the game-over band: on the final screen and the stats screen opened from it, every piece in the game shuffled, one after another,
-   2 s apart, no repeat until all nine have played. With fireworks it waits until they're done (the 6 booms, then 2 s). When you leave it fades out. */
+   2 s apart, no repeat until all eight have played. With fireworks it waits until they're done (the 6 booms, then 2 s). When you leave it fades out. */
 const POST = {on:false, bag:[], timer:null, wait:null};
-const POST_PIECES = [0, 1, 2, 3, 'stomp', 'fight', 'tdhit', 'charge1', 'charge2'];   /* march, battle cadence, stick-click groove, double-time drive, Arena Stomp, Fight March, Score Hit */
+const POST_PIECES = [0, 1, 2, 3, 'stomp', 'fight', 'tdhit', 'charge3'];   /* CHARGE! 3 tiers + cheer replaces CHARGE! once and twice (v1.81) */   /* march, battle cadence, stick-click groove, double-time drive, Arena Stomp, Fight March, Score Hit */
 function postNext(){ if (!POST.on) return;
   if (!POST.bag.length){ POST.bag = POST_PIECES.slice(); for (let i = POST.bag.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [POST.bag[i], POST.bag[j]] = [POST.bag[j], POST.bag[i]]; } }
   const k = POST.bag.shift(), r = typeof k === 'number' ? drumline(k) : bandPiece(k);
