@@ -153,7 +153,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.79</small>
+    <small id="ver">Version 1.80</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -710,8 +710,9 @@ function drumline0(which){   /* which: 3 = the double-time drive (two-minute war
     const E = (g, t, pk, a, rel) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(pk, t+a); g.gain.exponentialRampToValueAtTime(0.0001, t+a+rel); };
     const nz = (t, len, type, f, pk, a, rel) => { const n = AC.createBufferSource(); n.buffer = noiseBuf(len); const fl = AC.createBiquadFilter(); fl.type = type; fl.frequency.value = f; const g = AC.createGain(); E(g, t, pk, a, rel); n.connect(fl); fl.connect(g); g.connect(out); n.start(t); n.stop(t+len); return fl; };
     const tone = (t, type, f0, f1, ft, pk, a, rel) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t+ft); E(g, t, pk, a, rel); o.connect(g); g.connect(out); o.start(t); o.stop(t+a+rel+0.03); };
-    const pick = which != null ? which : Math.floor(Math.random()*4);   /* one in four (v1.78): march, battle cadence, stick-click groove or the Arena Stomp */
-    if (pick === 4 || (which == null && pick === 3)) return bandPiece('stomp');   /* (user, v1.69) march, battle cadence or stick-click groove, one in three each */
+    const pick = which != null ? which : Math.floor(Math.random()*6);   /* one in six (v1.80): march, battle cadence, stick-click groove, Arena Stomp, CHARGE! once, CHARGE! twice */
+    const extra = which == null ? ['stomp', 'charge1', 'charge2'][pick - 3] : ['stomp', 'charge1', 'charge2'][which - 4];   /* random: 3-5; asked for by number (halftime, game over): 4-6 */
+    if (extra) return bandPiece(extra);   /* (user, v1.69) march, battle cadence or stick-click groove, one in three each */
     if (pick === 0){   /* march */
       const kick = (t, pk) => tone(t, 'sine', 120, 45, 0.15, pk, 0.005, 0.3);
       const sn = (t, pk, len) => { len = len || 0.14; nz(t, len+0.02, 'highpass', 1500, pk, 0.002, len); tone(t, 'triangle', 220, 160, 0.05, pk*0.6, 0.002, 0.08); };
@@ -792,6 +793,8 @@ function bDrums(B, t0, bpm, P){ const out = AC.createGain(); out.gain.value = 0.
   [...(P.cy||'')].forEach((c, i) => { if (c === 'C') crash(t0 + i*s, 1.2); else if (c === 'c') crash(t0 + i*s, 0.12); });
   return Math.max((P.sn||'').length, (P.bd||'').length)*s; }
 const BANDP = {
+  charge1: [198, [], null, (B, t0) => bCharge(B, t0, false)],
+  charge2: [198, [], null, (B, t0) => bCharge(B, t0, true)],
   stomp: [120, [
     ['tuba', 'C2/1! C2/.5 r/.5 Eb2/1.5! r/.5 Bb1/.5 C2/.5 G1/1 r/2 C2/1! C2/.5 r/.5 Eb2/1.5! r/.5 Bb1/.5 C2/.5 G1/1 r/2 C2/1! C2/.5 r/.5 Eb2/1.5! r/.5 Bb1/.5 C2/.5 G1/1 r/2 C2/1! r/3'],
     ['tbn',  'C3/1! C3/.5 r/.5 Eb3/1.5! r/.5 Bb2/.5 C3/.5 G2/1 r/2 C3/1! C3/.5 r/.5 Eb3/1.5! r/.5 Bb2/.5 C3/.5 G2/1 r/2 C3/1! C3/.5 r/.5 Eb3/1.5! r/.5 Bb2/.5 C3/.5 G2/1 r/2 C3+G3/1! r/3'],
@@ -833,7 +836,8 @@ function bHey(B, t, o){ const bus = AC.createGain(); bus.gain.value = 0.85*(o.vo
     hg.gain.setValueAtTime(0.0001, h0); hg.gain.linearRampToValueAtTime((o.h || 0.2)*0.44, t);   /* 20% quieter (user) */ hg.gain.linearRampToValueAtTime(0.0001, t+0.04);
     BCV[from].forEach(([f, a, q]) => { const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f*(o.fm||1); bp.Q.value = q*0.5; const ag = AC.createGain(); ag.gain.value = a*2; n.connect(bp); bp.connect(ag); ag.connect(hg); });
     hg.connect(bus); n.start(h0); n.stop(t+0.2); }
-  for (let k = 0; k < o.n; k++){ const p = o.p*(1 + (Math.random()-0.5)*0.08), jit = (Math.random()-0.5)*(o.jit||0.04), s0 = Math.max(AC.currentTime, t+jit), osc = AC.createOscillator(); osc.type = 'sawtooth';
+  if (o.rasp){ const n = AC.createBufferSource(); n.buffer = noiseBuf(dur+0.6); const rg = AC.createGain(); rg.gain.value = o.rasp; n.connect(rg); bank.forEach(x => rg.connect(x)); n.start(Math.max(AC.currentTime, t)); n.stop(t+dur+0.5); }
+  for (let k = 0; k < o.n; k++){ const p = o.p*(1 + (Math.random()-0.5)*(o.spread || 0.08)), jit = (Math.random()-0.5)*(o.jit||0.04), s0 = Math.max(AC.currentTime, t+jit), osc = AC.createOscillator(); osc.type = 'sawtooth';
     osc.frequency.setValueAtTime(p*(o.p0||1.03), s0); osc.frequency.exponentialRampToValueAtTime(p*(o.p1||0.98), s0+dur); osc.frequency.exponentialRampToValueAtTime(p*(o.p1||0.98)*0.93, s0+dur+0.9);
     const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = o.lp || 3000; const og = AC.createGain(); og.gain.value = 0.045;
     const out = dur*0.7 + Math.random()*0.85; og.gain.setValueAtTime(0.045, s0 + dur*0.6); og.gain.exponentialRampToValueAtTime(0.0001, s0 + Math.max(dur*0.6 + 0.05, out));   /* each voice trails off at its own time: the crowd dwindles */
@@ -845,13 +849,28 @@ function bClap(B, t){ const bus = AC.createGain(); bus.gain.value = 1; bus.conne
     const fl = AC.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = 900 + Math.random()*1400; fl.Q.value = 1.1;
     const n = AC.createBufferSource(); n.buffer = noiseBuf(0.07); const g = AC.createGain(); g.gain.value = 0.0001; env(g, Math.max(AC.currentTime, st), 0.002, 0.3, 0.055);
     n.connect(fl); fl.connect(g); g.connect(bus); n.start(Math.max(AC.currentTime, st)); n.stop(Math.max(AC.currentTime, st)+0.08); } }
-const BSTAD = [[24, 150, 1, 0], [24, 185, 1, 0.012], [16, 220, 1.04, 0.025], [16, 300, 1.12, 0.006], [10, 350, 1.15, 0.02]];
 function bCrowdRev(){ const rev = AC.createConvolver(), len = Math.floor(AC.sampleRate*1.6), ir = AC.createBuffer(2, len, AC.sampleRate);
   for (let c = 0; c < 2; c++){ const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random()*2-1)*Math.pow(1-i/len, 3); }
   rev.buffer = ir; return rev; }
+/* the excited HAY! (user's picks: hey_test versions 7 and 8, v1.80): about 100 people in 26 small bunches, each with its own mouth, pitch,
+   yelled pitch shape, timing, length, loudness and some rasp. far = version 8 (a little farther away) */
+function bExcited(B, t, far){ for (let k = 0; k < 26; k++){ const woman = k >= 16, base = woman ? 300 + Math.random()*150 : 150 + Math.random()*110;
+    bHey(B, t + 0.03 + (Math.random()-0.5)*0.09, {n:4, p:base, fm: (woman ? 1.12 : 1) * (0.92 + Math.random()*0.16), dur:0.34 + Math.random()*0.18, peak:0.5, att:0.03,
+      p0: 1.08 + Math.random()*0.12, p1: 0.8 + Math.random()*0.12, spread:0.12, h:0.12, jit:0.05, loud:(far ? 3.6 : 3.1)*(0.6 + Math.random()*0.8), lp: far ? 2300 : 3600,
+      rasp: 0.05 + Math.random()*0.05, roar: k === 0 ? 0.1 : 0}); } }
 function stompCrowd(B, t0){ const rv = bCrowdRev(), rg = AC.createGain(); rg.gain.value = 0.35; rv.connect(rg); rg.connect(B.out); B.crev = rv; const b = 0.5;   /* 120 bpm */
-  [7, 15, 23].forEach(bt => BSTAD.forEach(([n, p, fm, dt]) => bHey(B, t0 + bt*b + dt + 0.03, {n, p, fm, dur:0.40, peak:0.5, att:0.04, p0:1.04, p1:0.92, h:0.10, jit:0.13, loud:2.6, lp:2000, roar: p === 150 ? 0.08 : 0})));
+  [7, 15, 23].forEach(bt => bExcited(B, t0 + bt*b, Math.random() < 0.5));   /* each HAY! is version 7 or 8 at random (user, v1.80) */
   [3, 11, 19].forEach(bt => bClap(B, t0 + bt*b)); }
+/* ---------- CHARGE! (the traditional bugle call, band only; user's pick, v1.80): 198 bpm, a short snare roll, then the call;
+   'twice' plays it again a whole step higher. Same notes as the go_test sound board ---------- */
+function bCharge(B, t0, twice){ const bpm = 198, b = 60/bpm;
+  const call = (at, up) => { const C = up ? {tpt:'A4/.5 D5/.5 F#5/.5 A5/1.5! F#5/.5 A5/3!', mel:'F#4/.5 A4/.5 D5/.5 F#5/1.5! D5/.5 F#5/3!', tbn:'D3/.5 F#3/.5 A3/.5 D4/1.5! A3/.5 D4+F#4/3!', tuba:'D2/1.5 D2/1.5! A1/.5 D2/3!', bell:'r/1.5 A5/1.5 r/.5 D6+A6/3'}
+                                              : {tpt:'G4/.5 C5/.5 E5/.5 G5/1.5! E5/.5 G5/3!', mel:'E4/.5 G4/.5 C5/.5 E5/1.5! C5/.5 E5/3!', tbn:'C3/.5 E3/.5 G3/.5 C4/1.5! G3/.5 C4+E4/3!', tuba:'C2/1.5 C2/1.5! G1/.5 C2/3!', bell:'r/1.5 G5/1.5 r/.5 C6+G6/3'};
+    const v = up ? 1.15 : 1; for (const k of ['tpt','mel','tbn','tuba']) bPart(B, k, at, bpm, C[k], v); bPart(B, 'bell', at, bpm, C.bell, 0.7);
+    bDrums(B, at, bpm, {sn:'x.x.x.x.....x.x.r...r...x...', bd:'U.U.U.U.....U.U.U.......U...', cy:'........C...............C...'}); };
+  bDrums(B, t0, bpm, {sn:'r...r...', bd:'........', cy:'........'});
+  call(t0 + 2*b, false); if (twice) call(t0 + 9.5*b, true);
+  return (twice ? 16 : 8.5)*b + 1.2; }
 /* play a band piece now, or at time 'at' (audio clock). Returns {out, len} like drumline() */
 function bandPiece(name, at){
   try { if (!AC || !MUSIC || VOL.music <= 0) return; const [bpm, parts, P] = BANDP[name];
@@ -862,7 +881,7 @@ function bandPiece(name, at){
     const B = {out, rev}; let len = 0;
     for (const [inst, str, vel] of parts) len = Math.max(len, bPart(B, inst, t0, bpm, str, vel));
     if (P) len = Math.max(len, bDrums(B, t0, bpm, P));
-    if (BANDP[name][3]) BANDP[name][3](B, t0);
+    if (BANDP[name][3]){ const x = BANDP[name][3](B, t0); if (typeof x === 'number') len = Math.max(len, x); }
     BAND_END = Math.max(BAND_END, t0 + len); return {out, len: len + (t0 - AC.currentTime)};
   } catch (e) {} }
 /* fireworks over the stadium when the home team wins: launch whistles, booms and crackle (Effects volume) */
@@ -1801,7 +1820,7 @@ function sim(dt){
     const o = c.touchedInAir ? null : G.all.find(o => o.team !== T && !(o.blockedT > 0) && dist(o,c) < TACKLE);
     if (c.touchedInAir || o){
       sfx('tackle');
-      G.downEarly = true;
+      G.downEarly = true; c.downT = 0;   /* he stays down from his dive: no get-up before the tackle pose (user, v1.80 fix) */
       const inOwnEZ = (c.x-goalX(1-T))*dirT <= 0;
       if (T === G.off) return inOwnEZ ? endPlay('SAFETY') : endPlay('DOWN', {x:c.x, sack:false});
       return endPlay('INTDOWN', {x: inOwnEZ ? null : c.x});
@@ -2293,6 +2312,7 @@ function update(dt){
     chantTick(on && !G.paused && (G.down === 3 || G.down === 4) && G.def === G.home && ['formation','hwalk','routes','guess','align','presnap'].includes(G.phase)); }
   if (!G || G.paused) { input.btnEdge = input.btnUpEdge = false; input.dirEdge = null; input.throwEdge = null; input.formKey = null; return; }
   /* (user, v1.77) the button skips the two-minute warning banner: it goes away right then, and that press (and its release) does nothing else */
+  if (G.shakeT > 0) G.shakeT -= dt; if (G.landT > 0) G.landT -= dt;   /* screen shakes run down in every phase (v1.80 fix: a pile landing just before the play ended kept the screen shaking into the next play) */
   if (G.bigBanner && input.btnEdge){ G.bigBanner = null; input.btnEdge = false; G.bbSwallow = true; }
   if (G.bbSwallow && input.btnUpEdge){ input.btnUpEdge = false; G.bbSwallow = false; }
   if (G.banner){ G.banner.t += dt; if (G.banner.t > G.banner.dur) G.banner = null; }
@@ -2323,7 +2343,7 @@ function update(dt){
       /* (user, v1.48) when the man who knocked the scorer down first gets back up, for 0.25 s he's the only one who can move */
       if (G.tdBy && G.tdPile && !G.freezeDone && !G.tdPile.piled && !(G.tdPile.dive || G.tdPile.downT > 0 || G.tdPile.fallT > 0)){ G.freezeDone = true; G.freezeUntil = G.t + 0.25; }
       const frozen = G.tdBy && G.freezeUntil > G.t ? G.all.filter(p => p !== G.tdPile).map(p => [p, p.x, p.y]) : null;
-      if (G.tdBy){ tdLive(dt); tdCelebration(dt); } if (G.shakeT > 0) G.shakeT -= dt; if (G.landT > 0) G.landT -= dt;
+      if (G.tdBy){ tdLive(dt); tdCelebration(dt); } 
       else if (input.btnEdge){ const dv = diverNow(); if (dv) tryDive(dv); }   // late dives, just for fun: up to 1 s after the whistle (user, v0.47)
       stepDives(dt);
       if (frozen) for (const [p, x, y] of frozen){ p.x = x; p.y = y; p.vx = p.vy = 0; }
@@ -2985,7 +3005,7 @@ function startGame(){
 /* v0.59 fix: switching apps drops Chrome out of full screen, and a page is only allowed to go back to full screen on a tap
    or key press. So while a game is going, the first tap or key press after coming back puts it in full screen again. */
 ['touchend','pointerup','keydown'].forEach(ev => addEventListener(ev, () => { if (G && !DEMO) goFull(); }, true));
-function toTitle(){ tossStop(); HALF.on = false; clearTimeout(HALF.timer); musicStop(); chantTick(false); murmurLevel(0); G = null; $('menu').hidden = true; $('forms').hidden = true; $('final').hidden = true; $('quit').hidden = true; $('title').hidden = false; btnEl.textContent = ''; }
+function toTitle(){ postStop(); tossStop(); HALF.on = false; clearTimeout(HALF.timer); musicStop(); chantTick(false); murmurLevel(0); G = null; $('menu').hidden = true; $('forms').hidden = true; $('final').hidden = true; $('quit').hidden = true; $('title').hidden = false; btnEl.textContent = ''; }
 /* ============ the coin toss (user, v1.78; works like baseball's coin flip) ============
    At the start of every game and in overtime. You call it; the coin spins 1.6 s; the winner chooses. You choose RECEIVE or KICK (no timer);
    the computer chooses to receive 75% of the time. The team that receives gets the ball first. (At halftime the other team gets it, as before.) */
@@ -3069,7 +3089,7 @@ $('fstats').addEventListener('click', () => showStats('final'));
 const HALF = {on:false, bag:[], timer:null, cur:null};
 function halfNext(){ if (!HALF.on) return;
   if (HALF.first){ HALF.first = false; const r = bandPiece('fight'); HALF.cur = r || null; HALF.timer = setTimeout(halfNext, ((r && r.len) || 3)*1000 + 2000); return; }   /* the halftime theme, Fight March, plays first (user, v1.76) */
-  if (!HALF.bag.length){ HALF.bag = [0,1,2,3,4]; for (let i = 4; i > 0; i--){   /* 4 = the Arena Stomp (v1.78) */ const j = Math.floor(Math.random()*(i+1)); [HALF.bag[i], HALF.bag[j]] = [HALF.bag[j], HALF.bag[i]]; } }
+  if (!HALF.bag.length){ HALF.bag = [0,1,2,3,4,5,6]; for (let i = 6; i > 0; i--){   /* 4 = the Arena Stomp (v1.78); 5, 6 = CHARGE! once and twice (v1.80) */ const j = Math.floor(Math.random()*(i+1)); [HALF.bag[i], HALF.bag[j]] = [HALF.bag[j], HALF.bag[i]]; } }
   const r = drumline(HALF.bag.shift()); HALF.cur = r || null; HALF.timer = setTimeout(halfNext, ((r && r.len) || 3)*1000 + 2000); }
 function showHalftime(){ G.paused = true; btnUp(); setPad(null); showStats(null); HALF.on = true; HALF.first = true; HALF.bag = []; halfNext(); }
 $('shalf').addEventListener('click', () => { HALF.on = false; clearTimeout(HALF.timer);
@@ -3081,8 +3101,24 @@ function showFinal(){
   $('fh').textContent = a===b ? 'Tie Game' : a>b ? 'You Win!' : 'Final';
   $('fsc').textContent = `${TEAM[0].name} ${a}  –  ${b} ${TEAM[1].name}`;
   $('menu').hidden = true; $('final').hidden = false;
-  stopFireworks(); startFireworks(G.home != null && G.score[G.home] > G.score[1-G.home]);   // the night stadium every game; fireworks only when the home team won (user, v1.61; v1.62)
+  const fw = G.home != null && G.score[G.home] > G.score[1-G.home];
+  stopFireworks(); startFireworks(fw);   // the night stadium every game; fireworks only when the home team won (user, v1.61; v1.62)
+  postStart(fw);
 }
+/* (user, v1.80) the game-over band: on the final screen and the stats screen opened from it, every piece in the game shuffled, one after another,
+   2 s apart, no repeat until all nine have played. With fireworks it waits until they're done (the 6 booms, then 2 s). When you leave it fades out. */
+const POST = {on:false, bag:[], timer:null, wait:null};
+const POST_PIECES = [0, 1, 2, 3, 'stomp', 'fight', 'tdhit', 'charge1', 'charge2'];   /* march, battle cadence, stick-click groove, double-time drive, Arena Stomp, Fight March, Score Hit */
+function postNext(){ if (!POST.on) return;
+  if (!POST.bag.length){ POST.bag = POST_PIECES.slice(); for (let i = POST.bag.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [POST.bag[i], POST.bag[j]] = [POST.bag[j], POST.bag[i]]; } }
+  const k = POST.bag.shift(), r = typeof k === 'number' ? drumline(k) : bandPiece(k);
+  POST.cur = r || null;
+  POST.timer = setTimeout(postNext, ((r && r.len) || 3)*1000 + 2000); }
+function postStart(fw){ postStop(); POST.on = true; POST.bag = [];
+  if (!fw) return postNext();
+  POST.wait = setInterval(() => { if (!POST.on){ clearInterval(POST.wait); return; } if (FWK && FWK.n >= 6){ clearInterval(POST.wait); POST.wait = null; POST.timer = setTimeout(postNext, 2000); } }, 100); }
+function postStop(){ POST.on = false; clearTimeout(POST.timer); if (POST.wait){ clearInterval(POST.wait); POST.wait = null; }
+  try { if (POST.cur && POST.cur.out){ const g = POST.cur.out.gain, t = AC.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t+0.3); } } catch (e) {} POST.cur = null; }   /* leaving: the band fades out in 0.3 s, like halftime */
 function showQlen(){ [5,10,15].forEach(m => $('q'+m).setAttribute('aria-pressed', QLEN.min === m)); }   // quarter length (user, v1.21)
 [5,10,15].forEach(m => $('q'+m).addEventListener('click', () => { QLEN.min = m; saveQlen(); showQlen(); }));
 showQlen();
@@ -3098,8 +3134,8 @@ $('jhome').addEventListener('click', () => { JERSEY.side = 'home'; if (G) applyL
 $('jaway').addEventListener('click', () => { JERSEY.side = 'away'; if (G) applyLooks(); });
 $('qno').addEventListener('click', () => { $('quit').hidden = true; if (G) G.paused = false; $('menu').blur(); });
 $('qyes').addEventListener('click', toTitle);
-$('again').addEventListener('click', () => { stopFireworks(); audioOn(); startGame(); });
-$('fmenu').addEventListener('click', () => { stopFireworks(); toTitle(); });
+$('again').addEventListener('click', () => { postStop(); stopFireworks(); audioOn(); startGame(); });
+$('fmenu').addEventListener('click', () => { postStop(); stopFireworks(); toTitle(); });
 
 // volume sliders (title screen and in-game menu), saved on this phone
 function syncVol(){ document.querySelectorAll('.vfx').forEach(r => r.value = Math.round(VOL.fx*100)); document.querySelectorAll('.vvoice').forEach(r => r.value = Math.round(VOL.voice*100));
