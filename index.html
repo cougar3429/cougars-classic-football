@@ -113,9 +113,13 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .sws button { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--ink); cursor: pointer; padding: 0; box-shadow: 0 3px 0 var(--ink); }
 .sws button[aria-pressed="true"] { outline: 3px solid var(--gold); outline-offset: 2px; }
 
-.vols { display: flex; gap: 12px; align-items: center; }
+.vols { display: grid; grid-template-columns: repeat(3, auto); gap: 8px 18px; align-items: center; justify-content: center; }   /* two rows of three (user, v1.90) */
+.vols label { justify-content: flex-end; }
 .vols label { display: flex; align-items: center; gap: 8px; font: 700 12px var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; }
 .vols input[type=range] { width: 66px; accent-color: var(--gold); }
+.vspeed { display: inline-flex; align-items: center; gap: 4px; }   /* game speed 1-10 with - and + (user, v1.90) */
+.vspeed button { width: 22px; height: 22px; padding: 0; border-radius: 6px; border: 2px solid var(--gold); background: transparent; color: inherit; font: 700 16px var(--font-body); line-height: 1; cursor: pointer; }
+.vspeed b { min-width: 18px; text-align: center; font: 700 14px var(--font-body); }
 #rotate { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #12301d; color: var(--cream); text-align: center; padding: 24px; font-size: 18px; z-index: 50; }
 #rotate b { font-family: var(--font-display); font-weight: 400; font-size: 24px; color: var(--gold); }
 @media (orientation: portrait) and (max-width: 900px) { #rotate { display: flex; } }
@@ -143,17 +147,17 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
   <div id="ctledit" hidden><p>Drag the D pad and the button where you want them.</p><div class="frow"><button class="big-btn" id="ctldone" type="button">DONE</button><button class="big-btn alt" id="ctlres2" type="button">RESET</button></div></div>
 
   <section class="screen" id="title">
-    <h1>Cougar's Classic<br>Football</h1>
-    <p>7 on 7 against the computer. Teams switch ends every quarter. No kicks: a touchdown is worth 7.</p>
+    <h1 style="white-space:nowrap">Cougar's Classic Football</h1>
+    <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
+    <p>7 on 7 against the computer. Teams switch ends every quarter.</p>
     <div class="trow">
       <button type="button" class="selbtn colbtn" id="colb1" aria-label="Team colors"><span class="swp"><i></i><i></i></span>COLORS</button>
       <div class="row"><label>Team</label><div class="seg" role="group" aria-label="Home or away"><button type="button" id="sidehome" aria-pressed="true">HOME</button><button type="button" id="sideaway" aria-pressed="false">AWAY</button></div></div>
       <div class="row"><label>Quarter</label><div class="seg" role="group" aria-label="Quarter length in minutes"><button type="button" id="q5" aria-pressed="false">5</button><button type="button" id="q10" aria-pressed="false">10</button><button type="button" id="q15" aria-pressed="true">15</button></div></div>
       <div class="row"><label>Controls</label><div class="seg" role="group" aria-label="Move the controls"><button type="button" id="ctlmove">MOVE</button><button type="button" id="ctlreset">RESET</button></div></div>
     </div>
-    <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
-    <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.89</small>
+    <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <span class="vspeed"><button type="button" class="sdn" aria-label="Slower">&minus;</button><b class="sval">5</b><button type="button" class="sup" aria-label="Faster">+</button></span></label></div>
+    <small id="ver">Version 1.90</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -193,7 +197,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     <div class="row" style="align-items:flex-end"><button type="button" class="selbtn colbtn" id="colb2" aria-label="Team colors"><span class="swp"><i></i><i></i></span>COLORS</button>
       <div class="opt"><label>Jersey</label><div class="seg" role="group" aria-label="Which of your uniforms you wear"><button type="button" id="jhome" aria-pressed="true">HOME</button><button type="button" id="jaway" aria-pressed="false">AWAY</button></div></div></div>
     <div class="row"><button class="big-btn alt" id="qmove" type="button">MOVE CONTROLS</button><button class="big-btn alt" id="qstats" type="button">STATS</button></div>
-    <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
+    <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <span class="vspeed"><button type="button" class="sdn" aria-label="Slower">&minus;</button><b class="sval">5</b><button type="button" class="sup" aria-label="Faster">+</button></span></label></div>
   </section>
 
   <section class="screen" id="stats" hidden>
@@ -941,14 +945,19 @@ async function bakeAll(){ if (BAKING || typeof OfflineAudioContext === 'undefine
   for (const [key, n] of BAKE_LIST) for (let i = 0; i < n; i++){ try { await bakeOne(key); } catch (e) {} await new Promise(res => setTimeout(res, 250)); } }
 /* play a piece: the pre-built copy if it's ready, otherwise live. at = start later (audio clock). Returns {out, len} */
 function bandPlay(key, at){ let r;
-  try { if (!AC || !MUSIC || VOL.music <= 0) return; const bs = BCACHE[key];
+  try { if (!AC || !MUSIC || VOL.music <= 0) return;
+    if (!at && BAND_END > AC.currentTime + 0.05) return;   /* (user, v1.90) a piece is still playing: the new one is skipped. (Score Hit asks for a start time, so it still waits for the piece before it.) */
+    const bs = BCACHE[key];
     if (bs && bs.length){ const bb = bs[Math.floor(Math.random()*bs.length)], t0 = Math.max(AC.currentTime + 0.05, at || 0), out = AC.createGain(); out.connect(MUSIC);
       const src = AC.createBufferSource(); src.buffer = bb.buf; src.connect(out); src.start(t0);
       if (bb.cheer != null) crowdCheer(false, true, t0 + bb.cheer);
       r = {out, len: bb.len + (t0 - AC.currentTime)}; }
     else r = bandLive(key, at);
   } catch (e) {}
-  if (r && AC) BAND_END = Math.max(BAND_END, AC.currentTime + r.len); return r; }
+  if (r && AC){ BAND_END = Math.max(BAND_END, AC.currentTime + r.len); if (r.out){ const now = AC.currentTime; BAND_OUTS = BAND_OUTS.filter(o => o.end > now); BAND_OUTS.push({g:r.out, end: now + r.len + 2}); } } return r; }
+/* (user, v1.90) stop every band piece playing or waiting to start (a quick fade): halftime's Fight March starts clean */
+let BAND_OUTS = [];
+function bandStopAll(){ try { if (!AC) return; const t = AC.currentTime; for (const o of BAND_OUTS){ const g = o.g.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t+0.3); } } catch (e) {} BAND_OUTS = []; BAND_END = 0; }
 function bandPiece(name, at){ return bandPlay(name, at); }
 /* fireworks over the stadium when the home team wins: launch whistles, booms and crackle (Effects volume) */
 function fireworkBoom(t){ try { if (!AC || !FX || VOL.fx <= 0) return;
@@ -3274,9 +3283,10 @@ function halfNext(){ if (!HALF.on) return;
   if (HALF.first){ HALF.first = false; const r = bandPiece('fight'); HALF.cur = r || null; HALF.timer = setTimeout(halfNext, ((r && r.len) || 3)*1000 + 2000); return; }   /* the halftime theme, Fight March, plays first (user, v1.76) */
   if (!HALF.bag.length){ HALF.bag = [0,1,2,3,4,6]; for (let i = HALF.bag.length-1; i > 0; i--){   /* 6 = Here We Go (v1.81); 4 = the Arena Stomp (v1.78); 5 = CHARGE! taken out (user, v1.85: it plays at every kickoff) */ const j = Math.floor(Math.random()*(i+1)); [HALF.bag[i], HALF.bag[j]] = [HALF.bag[j], HALF.bag[i]]; } }
   const r = drumline(HALF.bag.shift()); HALF.cur = r || null; HALF.timer = setTimeout(halfNext, ((r && r.len) || 3)*1000 + 2000); }
-function showHalftime(){ G.paused = true; btnUp(); setPad(null); showStats(null); HALF.on = true; HALF.first = true; HALF.bag = []; halfNext(); }
+function showHalftime(){ bandStopAll(); G.paused = true;   /* (user, v1.90) anything the band is playing stops; Fight March starts right away */
+  btnUp(); setPad(null); showStats(null); HALF.on = true; HALF.first = true; HALF.bag = []; halfNext(); }
 $('shalf').addEventListener('click', () => { HALF.on = false; clearTimeout(HALF.timer);
-  try { if (HALF.cur && HALF.cur.out){ const g = HALF.cur.out.gain, t = AC.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t+0.3); } } catch (e) {}
+  try { if (HALF.cur && HALF.cur.out){ const g = HALF.cur.out.gain, t = AC.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t+0.3); BAND_END = 0; } } catch (e) {}   /* faded out: the 2nd-half kickoff's CHARGE! isn't skipped (v1.90) */
   HALF.cur = null; $('stats').hidden = true; if (G){ G.paused = false; if (G.kickCharge){ G.kickCharge = false; bandPiece('charge3'); G.bandCount = 0; }   /* the 2nd-half kickoff's CHARGE! (v1.85) */ banner('HALFTIME', TEAM[G.poss].name+' BALL'); } });
 $('qstats').addEventListener('click', () => showStats('quit'));
 function showFinal(){
@@ -3293,6 +3303,7 @@ function showFinal(){
 const POST = {on:false, bag:[], timer:null, wait:null};
 const POST_PIECES = [0, 1, 2, 3, 'stomp', 'fight', 'tdhit'];   /* CHARGE! taken out (user, v1.85: it plays at every kickoff) */   /* CHARGE! 3 tiers + cheer replaces CHARGE! once and twice (v1.81) */   /* march, battle cadence, stick-click groove, double-time drive, Arena Stomp, Fight March, Score Hit */
 function postNext(){ if (!POST.on) return;
+  if (AC && BAND_END > AC.currentTime + 0.05){ POST.timer = setTimeout(postNext, (BAND_END - AC.currentTime)*1000 + 100); return; }   /* (v1.90) a game piece is still playing: the game-over band starts when it ends */
   if (!POST.bag.length){ POST.bag = POST_PIECES.slice(); for (let i = POST.bag.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [POST.bag[i], POST.bag[j]] = [POST.bag[j], POST.bag[i]]; } }
   const k = POST.bag.shift(), r = typeof k === 'number' ? drumline(k) : bandPiece(k);
   POST.cur = r || null;
@@ -3301,7 +3312,7 @@ function postStart(fw){ postStop(); POST.on = true; POST.bag = [];
   if (!fw) return postNext();
   POST.wait = setInterval(() => { if (!POST.on){ clearInterval(POST.wait); return; } if (FWK && FWK.n >= 6){ clearInterval(POST.wait); POST.wait = null; POST.timer = setTimeout(postNext, 2000); } }, 100); }
 function postStop(){ POST.on = false; clearTimeout(POST.timer); if (POST.wait){ clearInterval(POST.wait); POST.wait = null; }
-  try { if (POST.cur && POST.cur.out){ const g = POST.cur.out.gain, t = AC.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t+0.3); } } catch (e) {} POST.cur = null; }   /* leaving: the band fades out in 0.3 s, like halftime */
+  try { if (POST.cur && POST.cur.out){ const g = POST.cur.out.gain, t = AC.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t+0.3); BAND_END = 0; } } catch (e) {} POST.cur = null; }   /* faded out: nothing is playing (v1.90) */   /* leaving: the band fades out in 0.3 s, like halftime */
 function showQlen(){ [5,10,15].forEach(m => $('q'+m).setAttribute('aria-pressed', QLEN.min === m)); }   // quarter length (user, v1.21)
 [5,10,15].forEach(m => $('q'+m).addEventListener('click', () => { QLEN.min = m; saveQlen(); showQlen(); }));
 showQlen();
@@ -3327,9 +3338,13 @@ function syncVol(){ document.querySelectorAll('.vfx').forEach(r => r.value = Mat
 document.querySelectorAll('.vcrowd').forEach(r => r.addEventListener('input', () => { VOL.crowd = r.value/100; audioOn(); if (CROWD) CROWD.gain.value = VOL.crowd; saveVol(); syncVol(); }));
 document.querySelectorAll('.vmurmur').forEach(r => r.addEventListener('input', () => { VOL.murmur = r.value/100; audioOn(); if (MURBUS) MURBUS.gain.value = VOL.murmur; saveVol(); syncVol(); }));   // (user, v1.09)
 document.querySelectorAll('.vmusic').forEach(r => r.addEventListener('input', () => { VOL.music = r.value/100; audioOn(); if (MUSIC) MUSIC.gain.value = VOL.music; saveVol(); syncVol(); }));
-document.querySelectorAll('.vspeed').forEach(r => r.addEventListener('input', () => { GSPEED.v = r.value/100; applySpeed();
-  try { localStorage.setItem('ccf-speed', String(GSPEED.v)); } catch (e) {} document.querySelectorAll('.vspeed').forEach(o => o.value = r.value); }));
-document.querySelectorAll('.vspeed').forEach(r => r.value = Math.round(GSPEED.v*100));
+/* (user, v1.90) game speed is a number 1-10 with - and + buttons: 1 = 60%, 5 = 100%, 10 = 150%, 10% a step. A saved older
+   slider setting becomes the nearest number. */
+const speedN = () => Math.max(1, Math.min(10, Math.round((GSPEED.v - 0.6)/0.1) + 1));
+function setSpeedN(n){ n = Math.max(1, Math.min(10, n)); GSPEED.v = Math.round((0.6 + (n-1)*0.1)*100)/100; applySpeed();
+  try { localStorage.setItem('ccf-speed', String(GSPEED.v)); } catch (e) {} document.querySelectorAll('.vspeed .sval').forEach(o => o.textContent = n); }
+document.querySelectorAll('.vspeed').forEach(r => { r.querySelector('.sdn').addEventListener('click', () => setSpeedN(speedN()-1)); r.querySelector('.sup').addEventListener('click', () => setSpeedN(speedN()+1)); });
+setSpeedN(speedN());
 function showSide(){ $('sidehome').setAttribute('aria-pressed', SIDE.home); $('sideaway').setAttribute('aria-pressed', !SIDE.home); }
 $('sidehome').addEventListener('click', () => { SIDE.home = true; saveSide(); showSide(); });
 $('sideaway').addEventListener('click', () => { SIDE.home = false; saveSide(); showSide(); });
