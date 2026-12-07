@@ -153,7 +153,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.83</small>
+    <small id="ver">Version 1.84</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -1188,7 +1188,7 @@ function startKickoff(){ const K = G.pendingKick.k, from = G.pendingKick.from ||
   G.phase = 'kick'; G.mode = null; G.t = 0; G.formation = null; G.ctl = null; G.camX = G.kick.camFrom; G.los = lx;
   bandPiece('charge3'); G.bandCount = 0;   /* (user, v1.82) CHARGE! (3 tiers + cheer) at the very beginning of every kickoff; like any band piece, it resets the band count */
 }
-const KICK_SET = 1.0, KICK_RUN = 0.7, KICK_PAN = 4, KICK_REACT = 0.4, KICK_LANE = 10;   /* pan 4 s (user: twice as long); return blockers react 0.4 s late (user: same as the DBs); cover men stay in their lanes until the returner is within 10 yds (user) */   /* the lineup shot, then the kicker's run-up to the ball */
+const KICK_SET = 1.0, KICK_RUN = 0.7, KICK_PAN = 4, KICK_REACT = 0.4, KICK_LANE = 5;   /* pan 4 s (user: twice as long); return blockers react 0.4 s late (user: same as the DBs); cover men stay in their lanes until the returner is within 5 yds (user, v1.84; was 10) */   /* the lineup shot, then the kicker's run-up to the ball */
 function kickStep(dt){ const k = G.kick, kk = G.lb, dK = dirOf(k.K);
   if (k.wait == null) k.wait = isHuman(k.K);   /* (user, v1.82) your team kicking: the lineup holds until you press KICK, then the run-up starts */
   if (k.wait){ if (input.btnEdge){ input.btnEdge = false; k.wait = false; k.t = KICK_SET; } else { G.camX = k.camFrom; return; } }
@@ -1871,7 +1871,7 @@ function runStep(dt){
   if (isCtl(c)) humanMove(c, roleSpd(c), dt); else cpuRun(c, dirT, opp, dt);
   const K = G.kick; if (K){ (K.hist = K.hist || []).push({t:G.liveT, x:c.x, y:c.y}); while (K.hist.length > 1 && K.hist[1].t <= G.liveT - KICK_REACT) K.hist.shift(); }
   for (const o of opp){ if (isCtl(o)) humanMove(o, roleSpd(o), dt);
-    else if (K && !o.laneOff && dist(o, c) > KICK_LANE) moveToward(o, {x:o.x - K.dR*5, y:o.y}, roleSpd(o), dt);   /* (user, v1.82) kickoff cover: straight down his lane until the returner is within 10 yds, then he goes for him */
+    else if (K && !o.laneOff && dist(o, c) > KICK_LANE) moveToward(o, {x:o.x - K.dR*5, y:o.y}, roleSpd(o), dt);   /* (user, v1.82) kickoff cover: straight down his lane until the returner is within 5 yds, then he goes for him */
     else { if (K) o.laneOff = true; pursue(o, c, dt); } }
   /* receivers blocking after a catch (user, v0.88/v0.89): each one takes a different defender, any position. The
      defenders closest to the ball carrier come first, and each gets the nearest receiver still free. They look again
