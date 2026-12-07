@@ -153,7 +153,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.84</small>
+    <small id="ver">Version 1.85</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -712,7 +712,7 @@ function crowdOooh(){
 /* the drumline, through the music volume (v1.72): "march", the "battle" cadence or the "stick-click groove" (user, v1.69), one in three each */
 /* which piece: none = random from the rotation (one in five); a number = asked for (halftime, game over): 0-3 drumline, 4 stomp, 5 CHARGE! 3 tiers + cheer
    (user, v1.81: CHARGE! 3 tiers + cheer replaces CHARGE! once and twice) */
-function bandKeyFor(which){ return which == null ? ['d0','d1','d2','stomp','charge3','herewego'][Math.floor(Math.random()*6)] : ['d0','d1','d2','d3','stomp','charge3','herewego'][which]; }   /* + Here We Go (v1.81): one in six; 6 = Here We Go */
+function bandKeyFor(which){ return which == null ? ['d0','d1','d2','stomp','herewego'][Math.floor(Math.random()*5)]   /* CHARGE! out of the random rotation (user, v1.85: it plays at every kickoff) */ : ['d0','d1','d2','d3','stomp','charge3','herewego'][which]; }   /* + Here We Go (v1.81): one in six; 6 = Here We Go */
 function drumline(which){ if (typeof G !== 'undefined' && G) G.bandCount = ['formation','hwalk','routes','guess','align','presnap'].includes(G.phase) ? 0 : -1;   /* any band play resets the count (v1.71) */
   return bandPlay(bandKeyFor(which)); }
 function drumline0(which){   /* which: 3 = the double-time drive (two-minute warning, user v1.69); none = one of the three at random */
@@ -1186,7 +1186,7 @@ function startKickoff(){ const K = G.pendingKick.k, from = G.pendingKick.from ||
   G.downed = null; G.downTacklers = null; G.tdCtl = null; G.tdChaser = null; G.brokeAt = null; G.tdBy = null; G.spike = null; G.armsUp = false; G.armsT = 0; G.throwT = -9; G.kneeler = null;
   G.ball = {state:'tee', x:kickX, y:MID}; G.guessesDone = false; G.returning = false;
   G.phase = 'kick'; G.mode = null; G.t = 0; G.formation = null; G.ctl = null; G.camX = G.kick.camFrom; G.los = lx;
-  bandPiece('charge3'); G.bandCount = 0;   /* (user, v1.82) CHARGE! (3 tiers + cheer) at the very beginning of every kickoff; like any band piece, it resets the band count */
+  if (G.kickChargeLater) G.kickCharge = true; else { bandPiece('charge3'); G.bandCount = 0; }   /* (user, v1.85) the 2nd-half kickoff waits for START SECOND HALF, so its CHARGE! does too; */   /* (user, v1.82) CHARGE! (3 tiers + cheer) at the very beginning of every kickoff; like any band piece, it resets the band count */
 }
 const KICK_SET = 1.0, KICK_RUN = 0.7, KICK_PAN = 4, KICK_REACT = 0.4, KICK_LANE = 5;   /* pan 4 s (user: twice as long); return blockers react 0.4 s late (user: same as the DBs); cover men stay in their lanes until the returner is within 5 yds (user, v1.84; was 10) */   /* the lineup shot, then the kicker's run-up to the ball */
 function kickStep(dt){ const k = G.kick, kk = G.lb, dK = dirOf(k.K);
@@ -2220,7 +2220,7 @@ function nextPlay(){
     G.quarter++; G.clock = quarterSec(); G.clockRun = false; G.twoMinDone = false; G.twoMinPending = false; G.twoMinShow = false;   // overtime periods use the quarter length too (user, v1.21)
     G.flip = !G.flip; G.los = FL - G.los;   // the teams switch ends every quarter; the ball moves to the same yard line at the other end (user, v1.21)
     if (G.quarter > 5){ startHuddle(); banner('OVERTIME '+(G.quarter-4), TEAM[G.poss].name+' BALL'); return; }   // another 15-minute period; the team with the ball keeps it
-    if (G.quarter === 3){ changePoss(1-G.firstPoss, own35(1-G.firstPoss)); G.pendingKick = {k:G.firstPoss, from:35}; startNext(); if (DEMO) banner('HALFTIME', TEAM[G.poss].name+' BALL'); else showHalftime(); return; }   /* the halftime screen (user, v1.71) */
+    if (G.quarter === 3){ changePoss(1-G.firstPoss, own35(1-G.firstPoss)); G.pendingKick = {k:G.firstPoss, from:35}; G.kickChargeLater = !DEMO; startNext(); G.kickChargeLater = false; if (DEMO) banner('HALFTIME', TEAM[G.poss].name+' BALL'); else showHalftime(); return; }   /* the halftime screen (user, v1.71) */
     startNext(); banner('QUARTER '+G.quarter); return;
   }
   startNext();
@@ -3262,12 +3262,12 @@ $('fstats').addEventListener('click', () => showStats('final'));
 const HALF = {on:false, bag:[], timer:null, cur:null};
 function halfNext(){ if (!HALF.on) return;
   if (HALF.first){ HALF.first = false; const r = bandPiece('fight'); HALF.cur = r || null; HALF.timer = setTimeout(halfNext, ((r && r.len) || 3)*1000 + 2000); return; }   /* the halftime theme, Fight March, plays first (user, v1.76) */
-  if (!HALF.bag.length){ HALF.bag = [0,1,2,3,4,5,6]; for (let i = 6; i > 0; i--){   /* 6 = Here We Go (v1.81) */   /* 4 = the Arena Stomp (v1.78); 5 = CHARGE! 3 tiers + cheer (v1.81, replacing CHARGE! once and twice) */ const j = Math.floor(Math.random()*(i+1)); [HALF.bag[i], HALF.bag[j]] = [HALF.bag[j], HALF.bag[i]]; } }
+  if (!HALF.bag.length){ HALF.bag = [0,1,2,3,4,6]; for (let i = HALF.bag.length-1; i > 0; i--){   /* 6 = Here We Go (v1.81); 4 = the Arena Stomp (v1.78); 5 = CHARGE! taken out (user, v1.85: it plays at every kickoff) */ const j = Math.floor(Math.random()*(i+1)); [HALF.bag[i], HALF.bag[j]] = [HALF.bag[j], HALF.bag[i]]; } }
   const r = drumline(HALF.bag.shift()); HALF.cur = r || null; HALF.timer = setTimeout(halfNext, ((r && r.len) || 3)*1000 + 2000); }
 function showHalftime(){ G.paused = true; btnUp(); setPad(null); showStats(null); HALF.on = true; HALF.first = true; HALF.bag = []; halfNext(); }
 $('shalf').addEventListener('click', () => { HALF.on = false; clearTimeout(HALF.timer);
   try { if (HALF.cur && HALF.cur.out){ const g = HALF.cur.out.gain, t = AC.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t+0.3); } } catch (e) {}
-  HALF.cur = null; $('stats').hidden = true; if (G){ G.paused = false; banner('HALFTIME', TEAM[G.poss].name+' BALL'); } });
+  HALF.cur = null; $('stats').hidden = true; if (G){ G.paused = false; if (G.kickCharge){ G.kickCharge = false; bandPiece('charge3'); G.bandCount = 0; }   /* the 2nd-half kickoff's CHARGE! (v1.85) */ banner('HALFTIME', TEAM[G.poss].name+' BALL'); } });
 $('qstats').addEventListener('click', () => showStats('quit'));
 function showFinal(){
   const [a,b] = G.score;
@@ -3281,7 +3281,7 @@ function showFinal(){
 /* (user, v1.80) the game-over band: on the final screen and the stats screen opened from it, every piece in the game shuffled, one after another,
    2 s apart, no repeat until all eight have played. With fireworks it waits until they're done (the 6 booms, then 2 s). When you leave it fades out. */
 const POST = {on:false, bag:[], timer:null, wait:null};
-const POST_PIECES = [0, 1, 2, 3, 'stomp', 'fight', 'tdhit', 'charge3'];   /* CHARGE! 3 tiers + cheer replaces CHARGE! once and twice (v1.81) */   /* march, battle cadence, stick-click groove, double-time drive, Arena Stomp, Fight March, Score Hit */
+const POST_PIECES = [0, 1, 2, 3, 'stomp', 'fight', 'tdhit'];   /* CHARGE! taken out (user, v1.85: it plays at every kickoff) */   /* CHARGE! 3 tiers + cheer replaces CHARGE! once and twice (v1.81) */   /* march, battle cadence, stick-click groove, double-time drive, Arena Stomp, Fight March, Score Hit */
 function postNext(){ if (!POST.on) return;
   if (!POST.bag.length){ POST.bag = POST_PIECES.slice(); for (let i = POST.bag.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [POST.bag[i], POST.bag[j]] = [POST.bag[j], POST.bag[i]]; } }
   const k = POST.bag.shift(), r = typeof k === 'number' ? drumline(k) : bandPiece(k);
