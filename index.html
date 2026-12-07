@@ -157,7 +157,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
       <div class="row"><label>Controls</label><div class="seg" role="group" aria-label="Move the controls"><button type="button" id="ctlmove">MOVE</button><button type="button" id="ctlreset">RESET</button></div></div>
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <span class="vspeed"><button type="button" class="sdn" aria-label="Slower">&minus;</button><b class="sval">5</b><button type="button" class="sup" aria-label="Faster">+</button></span></label></div>
-    <small id="ver">Version 1.91</small>
+    <small id="ver">Version 1.92</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -1580,7 +1580,9 @@ function cpuQB(dt){
      (or the goal line), he throws to him right away. Otherwise he waits while he isn't pressured; once he's
      pressured he throws to the furthest open receiver, and if nobody is open he runs it. */
   const best = openWR(3), open = best && best.sep > 1.7;
-  const toGain = Math.min(G.toGo, (goalX(G.off) - G.los)*d);
+  /* (user, v1.92) the first-down line only matters on 4th down: then he throws right away only to an open man past it (or in
+     the end zone). On 1st to 3rd down he throws right away to any open receiver 3+ yards out (the deepest, if several). */
+  const toGain = G.down === 4 ? Math.min(G.toGo, (goalX(G.off) - G.los)*d) : 0;
   if (open && best.depth >= toGain - 0.01) return throwTo(best.w);
   if (!pressured) return;
   if (open) return throwTo(best.w);
@@ -1829,19 +1831,32 @@ function doIntercept(p){
 }
 
 // ---------- run mode: carrier runs, his teammates block, the other team pursues ----------
+const RS = {cap:1.0, fwd:4};   /* smarter runner weights (v1.92), picked by testing: more than 1 s of room doesn't count extra; going upfield weighs 4 */
 function cpuRun(c, dirT, chasers, dt){
   if (c.dive || c.downT > 0 || c.grappled) return;
   if (cpuShouldDive(c, dirT, chasers)){ c.dive = {t:0, vx:dirT*SPD.dive, vy:0}; c.touchedInAir = false; c.facing = dirT; return; }
-  /* ball carrier (user, v0.19): goes for the goal line first, avoiding defenders only when necessary —
-     a defender up to 3 yards ahead and within 1.5 yards to either side makes him cut away at 45 degrees */
-  let vx = dirT, vy = 0, threat = null, td = 1e9;
-  for (const df of chasers){ const ax = (df.x-c.x)*dirT, lat = Math.abs(df.y-c.y);
-    if (ax > 0 && ax < 3 && lat < 1.5 && ax < td){ td = ax; threat = df; } }
-  if (threat){
-    let side = c.y >= threat.y ? 1 : -1;
-    if ((side > 0 && c.y > FW-0.6) || (side < 0 && c.y < 1.2)) side = -side;   // sideline in the way: cut the other way
-    vy = side;
-  }
+  /* (user, v1.92) the smarter runner, every computer ball carrier: every 0.1 s he looks 6 yards ahead along 13 headings
+     (straight upfield, and up to 72 degrees to either side). For each, how much sooner he'd get to each spot on it than the
+     nearest defender could (defenders on the ground or in a block don't count; a defender with one of the runner's
+     teammates between him and the spot is held up 0.5 s). He takes the best mix of room and going upfield (weights in RS).
+     He only sees what's on the field, as you do. */
+  let vx = dirT, vy = 0;
+  { const st = c.rs || (c.rs = {t:0, ang:0}); st.t -= dt;
+    if (st.t <= 0){ st.t = 0.1; const v = roleSpd(c)*slowMul(c) || 1, mates = G.all.filter(p => p.team === c.team && p !== c && !(p.downT > 0) && !(p.fallT > 0));
+      const live = chasers.filter(o => !(o.downT > 0) && !(o.fallT > 0) && !(o.blockedT > 0));
+      let best = 0, bs = -1e9;
+      for (let i = -6; i <= 6; i++){ const ang = i*12*Math.PI/180, ux = Math.cos(ang)*dirT, uy = Math.sin(ang);
+        let room = 1.5, out = false;   /* a heading that reaches the sideline: the rest of the 6 yards is looked at running along it */
+        for (let k = 1; k <= 6; k++){ const P = {x:c.x + ux*k, y:clamp(c.y + uy*k, 0.9, FW-0.25)};
+          const tR = k / v;
+          for (const o of live){ let tD = dist(o, P) / (roleSpd(o) || 1);
+            if (mates.some(m => segDist(m, o, P) < 0.6 && dist(m, o) < dist(o, P))) tD += 0.5;
+            room = Math.min(room, tD - tR); } }
+        if (out) continue;
+        const sc = Math.min(room, RS.cap)*2 + Math.cos(ang)*RS.fwd - Math.abs(ang - st.ang)*0.15;   /* room first, then upfield, and a little steadiness */
+        if (sc > bs){ bs = sc; best = ang; } }
+      st.ang = best; }
+    vx = Math.cos(st.ang)*dirT; vy = Math.sin(st.ang); }
   const n = Math.hypot(vx,vy), spd = roleSpd(c)*slowMul(c); vx/=n; vy/=n;
   c.x += vx*spd*dt; c.y += vy*spd*dt; c.vx = vx*spd; c.vy = vy*spd; c.face = Math.atan2(vy,vx);
 }
