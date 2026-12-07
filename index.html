@@ -157,7 +157,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
       <div class="row"><label>Controls</label><div class="seg" role="group" aria-label="Move the controls"><button type="button" id="ctlmove">MOVE</button><button type="button" id="ctlreset">RESET</button></div></div>
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <span class="vspeed"><button type="button" class="sdn" aria-label="Slower">&minus;</button><b class="sval">5</b><button type="button" class="sup" aria-label="Faster">+</button></span></label></div>
-    <small id="ver">Version 1.92</small>
+    <small id="ver">Version 1.93</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -1191,16 +1191,25 @@ function startKickoff(){ const K = G.pendingKick.k, from = G.pendingKick.from ||
   G.all = [catcher, blocker, ...setup, kicker, ...cover];
   const NUMS = {WR:[22,26,81,84,88,44,48], DB:[3,21,24,31,52,57,95]}, seen = {};
   for (const p of G.all){ const k = p.role, i = seen[k] = (seen[k]||0); seen[k]++; p.num = (p === kicker) ? 3 : NUMS[k][(i + (k === 'DB' ? 1 : 0)) % 7]; p.skin = (p.num*7 + p.team*3) % 5; }
-  G.kick = {K, R, kickX, lx, ly, catcher, blocker, bt, hang, t:0, kicked:false, kt:0, leftEZ:false, gR, dR, camFrom: kickX + dK*3, camTo: lx + dR*6};
+  G.kick = {K, R, kickX, lx, ly, catcher, blocker, bt, hang, r0, r1, top, t:0, kicked:false, kt:0, leftEZ:false, gR, dR, camFrom: kickX + dK*3, camTo: lx + dR*6};
   G.downed = null; G.downTacklers = null; G.tdCtl = null; G.tdChaser = null; G.brokeAt = null; G.tdBy = null; G.spike = null; G.armsUp = false; G.armsT = 0; G.throwT = -9; G.kneeler = null; G.sackers = null;
   G.ball = {state:'tee', x:kickX, y:MID}; G.guessesDone = false; G.returning = false;
   G.phase = 'kick'; G.mode = null; G.t = 0; G.formation = null; G.ctl = null; G.camX = G.kick.camFrom; G.los = lx;
   if (G.kickChargeLater) G.kickCharge = true; else { bandPiece('charge3'); G.bandCount = 0; }   /* (user, v1.85) the 2nd-half kickoff waits for START SECOND HALF, so its CHARGE! does too; */   /* (user, v1.82) CHARGE! (3 tiers + cheer) at the very beginning of every kickoff; like any band piece, it resets the band count */
 }
 const KICK_SET = 1.0, KICK_RUN = 0.7, KICK_PAN = 4, KICK_REACT = 0.4, KICK_LANE = 5;   /* pan 4 s (user: twice as long); return blockers react 0.4 s late (user: same as the DBs); cover men stay in their lanes until the returner is within 5 yds (user, v1.84; was 10) */   /* the lineup shot, then the kicker's run-up to the ball */
+/* (user, v1.93) your kickoff: up or down picks the half of the field it lands in (top or bottom). The last up or down you pressed
+   before KICK counts, or the one you're holding as you press it; none = random, as before. The depth stays random. */
+function kickSide(top){ const k = G.kick; if (top === k.top) return; k.top = top;
+  k.ly = top ? FW*0.25 : FW*0.75; k.catcher = top ? k.r0 : k.r1; k.blocker = top ? k.r1 : k.r0; k.bt = {x: k.lx + k.dR*5, y: k.ly};
+  k.hang = Math.max(KICK_PAN, Math.max(dist(k.blocker, k.bt), dist(k.catcher, {x:k.lx, y:k.ly}))/RUN + 0.25);
+  G.qb = k.catcher; G.wrs[0] = k.blocker; G.all[0] = k.catcher; G.all[1] = k.blocker; }
 function kickStep(dt){ const k = G.kick, kk = G.lb, dK = dirOf(k.K);
   if (k.wait == null) k.wait = isHuman(k.K);   /* (user, v1.82) your team kicking: the lineup holds until you press KICK, then the run-up starts */
-  if (k.wait){ if (input.btnEdge){ input.btnEdge = false; k.wait = false; k.t = KICK_SET; } else { G.camX = k.camFrom; return; } }
+  if (k.wait){ if (input.dirEdge === 'up' || input.dirEdge === 'down') k.pick = input.dirEdge;
+    if (input.btnEdge){ input.btnEdge = false; k.wait = false; k.t = KICK_SET; const h = held(); const pk = h.up && !h.down ? 'up' : h.down && !h.up ? 'down' : k.pick;
+      if (pk) kickSide(pk === 'up'); }
+    else { G.camX = k.camFrom; return; } }
   k.t += dt;
   if (!k.kicked){
     if (k.t >= KICK_SET) moveToward(kk, {x: k.kickX - dK*0.4, y: MID}, 4/KICK_RUN, dt);
@@ -2247,7 +2256,7 @@ function topAdd(t, sec){ if (G.ts && t != null && sec > 0) G.ts[t].top += sec; }
 /* Score Hit: at the end of the play, or if the band is already playing, right after it finishes. Counts as a band play (resets the 3-play count) */
 /* the play that just ended is the game's last one (v1.91) */
 function gameEnding(){ return G.score[0] !== G.score[1] && (G.otOver || (G.quarter === 4 && G.clock <= 0)); }
-function scoreHit(){ if (!AC) return; const r = bandPiece('tdhit', BAND_END > AC.currentTime ? BAND_END : 0); if (r) G.bandCount = -1; }
+function scoreHit(){ if (!AC) return; bandStopAll(); const r = bandPiece('tdhit'); if (r) G.bandCount = -1; }   /* (user, v1.93) Score Hit wins: any band piece still playing fades out and it plays right away; nothing else starts while it plays */
 function twoMinDue(){ return G.quarter % 2 === 0 && !G.twoMinDone && G.clock > 0; }
 function twoMinWarn(){ G.twoMinShow = false; G.bigBanner = {text:'TWO MINUTE WARNING', t:0, dur:3.5};   /* big, across the middle of the field, 3.5 s (user, v1.77; was the top strip for 2.2 s) */ sfx('whistle', 2); G.bandCount = ['formation','hwalk','routes','guess','align','presnap'].includes(G.phase) ? 0 : -1; setTimeout(() => drumline(3), 1200); }   /* the drumline plays the double-time drive after every two-minute warning, starting as the 1.1 s whistle ends (user, v1.69) */
 function nextPlay(){
