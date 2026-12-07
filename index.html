@@ -157,7 +157,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
       <div class="row"><label>Controls</label><div class="seg" role="group" aria-label="Move the controls"><button type="button" id="ctlmove">MOVE</button><button type="button" id="ctlreset">RESET</button></div></div>
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <span class="vspeed"><button type="button" class="sdn" aria-label="Slower">&minus;</button><b class="sval">5</b><button type="button" class="sup" aria-label="Faster">+</button></span></label></div>
-    <small id="ver">Version 1.90</small>
+    <small id="ver">Version 1.91</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -582,8 +582,8 @@ function crowdCheer(big, fd, at){   /* at: start later, on the audio clock (v1.8
 }
 /* crowd booing (user's picks "B" and "C", v1.05, chosen at random each time): about 30 voices on an "oo" vowel, sliding
    down, with the stadium echo. "C" comes in waves: it swells, dips and swells again. Touchdown 7 s, first down / sack 4 s, else 2-3 s. */
-function crowdBoo(big, fd){
-  try { if (!AC || !CROWD || VOL.crowd <= 0) return null; const out = AC.createGain(); out.connect(CROWD); out.connect(chantRev()); const t = AC.currentTime, len = big ? 7 : fd ? 4 : 2 + Math.random(), waves = Math.random() < 0.5;
+function crowdBoo(big, fd, at){   /* at: start later, on the audio clock (v1.91, the end-of-game boo) */
+  try { if (!AC || !CROWD || VOL.crowd <= 0) return null; const out = AC.createGain(); out.connect(CROWD); out.connect(chantRev()); const t = Math.max(AC.currentTime, at || 0), len = big ? 7 : fd ? 4 : 2 + Math.random(), waves = Math.random() < 0.5;
     const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1.6, t+0.4);
     if (waves){ g.gain.linearRampToValueAtTime(0.8, t+len*0.375); g.gain.linearRampToValueAtTime(1.6, t+len*0.575); }
     g.gain.setValueAtTime(1.6, t+len-0.7); g.gain.exponentialRampToValueAtTime(0.0001, t+len); g.connect(out);
@@ -2158,8 +2158,6 @@ function endPlay(type, info){
   /* (user, v1.61) the home team tackled within 3 yd of scoring: the long "OOOOH" instead of the cheer or boo */
   const nearGoal = !G.kick && type === 'DOWN' && !info.sack && off === G.home && info.x != null && (goalX(off) - info.x)*d <= 3;
   const intEnd = type === 'INTDOWN' && G.wasInt && !info.text; G.wasInt = false;   /* (user, v1.63) the end of an interception return: a cheer for the home team's pick, the long boo for the visitors' */
-  G.tdCrowd = nearGoal ? crowdOooh() : intEnd ? crowdReact(def, def !== G.home, false) : crowdReact(good, type === 'TD' || type === 'SAFETY', fd || fourthStop || (type === 'DOWN' && !!info.sack));
-  if (!nearGoal && G.diveTackle && type === 'DOWN' && Math.random() < 0.2) crowdOooh();   /* 20% of dive tackles get the long OOOH too (user, v1.61) */
   G.diveTackle = false;   // every first down (user, v1.05) and every sack (user, v1.07): a 4 s cheer or boo
   if (!DEMO && Math.random() < 0.25) playRiff();   // stadium music on about 1 in 4 dead balls
   switch(type){
@@ -2203,6 +2201,15 @@ function endPlay(type, info){
     else if (G.ot.bDone && G.score[0] !== G.score[1]) G.otOver = true;
   }
   for (const tm of [0,1]){ const k = G.score[tm] - sc0[tm]; if (k > 0) G.ts[tm].q[Math.min(4, G.quarter-1)] += k; }   // points by quarter (user, v1.64)
+  /* (user, v1.91) the game's last play: no reaction to the play; the crowd reacts to the result, as big as it gets:
+     the home team won = the big cheer, lost = the big boo (games can't end tied: overtime goes on until someone wins).
+     Every other play: the play's reaction (decided above), now made here, after the score is updated */
+  if (G.home != null && gameEnding()){ const won = G.score[G.home] > G.score[1-G.home];   /* (user, v1.91) two touchdown reactions back to back, no gap: the second starts as the first fades out */
+    if (AC){ const t = AC.currentTime; G.tdCrowd = won ? crowdCheer(true, false) : crowdBoo(true, false); won ? crowdCheer(true, false, t + 7 - 0.9) : crowdBoo(true, false, t + 7 - 0.7); } }
+  else {
+    G.tdCrowd = nearGoal ? crowdOooh() : intEnd ? crowdReact(def, def !== G.home, false) : crowdReact(good, type === 'TD' || type === 'SAFETY', fd || fourthStop || (type === 'DOWN' && !!info.sack));
+    if (!nearGoal && G.diveTackle && type === 'DOWN' && Math.random() < 0.2) crowdOooh();   /* 20% of dive tackles get the long OOOH too (user, v1.61) */
+  }
   banner(text, sub, 1.7);
 }
 /* (user, v1.64) yards for the stats screen. Passing yards: completions, from the line of scrimmage to where the play ended (sacks
@@ -2223,6 +2230,8 @@ function playStats(type, info, bc){ if (!G.ts) return; const off = G.off, def = 
 /* time of possession: game-clock time that runs off while a team has the ball (after a turnover, the return counts for the team that got it) (user, v1.73) */
 function topAdd(t, sec){ if (G.ts && t != null && sec > 0) G.ts[t].top += sec; }
 /* Score Hit: at the end of the play, or if the band is already playing, right after it finishes. Counts as a band play (resets the 3-play count) */
+/* the play that just ended is the game's last one (v1.91) */
+function gameEnding(){ return G.score[0] !== G.score[1] && (G.otOver || (G.quarter === 4 && G.clock <= 0)); }
 function scoreHit(){ if (!AC) return; const r = bandPiece('tdhit', BAND_END > AC.currentTime ? BAND_END : 0); if (r) G.bandCount = -1; }
 function twoMinDue(){ return G.quarter % 2 === 0 && !G.twoMinDone && G.clock > 0; }
 function twoMinWarn(){ G.twoMinShow = false; G.bigBanner = {text:'TWO MINUTE WARNING', t:0, dur:3.5};   /* big, across the middle of the field, 3.5 s (user, v1.77; was the top strip for 2.2 s) */ sfx('whistle', 2); G.bandCount = ['formation','hwalk','routes','guess','align','presnap'].includes(G.phase) ? 0 : -1; setTimeout(() => drumline(3), 1200); }   /* the drumline plays the double-time drive after every two-minute warning, starting as the 1.1 s whistle ends (user, v1.69) */
@@ -2291,7 +2300,7 @@ function tdLive(dt){
   /* (user, v1.38) the knocker's reward: 7 s loose after his knockdown; the celebration ends 5 s after he gets it, or 5 s after the pile catches him */
   if (G.tdPile && G.tdPile.piled && G.celebEnd == null) G.celebEnd = G.t + 6;   // 6 s of pile-on (user, v1.52; was 5)
   if (G.tdKnocked && !G.tdPile && G.celebEnd == null) G.celebEnd = G.t + 5;   // safety: knocked down with no knocker to chase
-  if (G.tdPile && !G.tdEscaped && G.knockT != null && G.t >= G.knockT + TD_CELEB && !G.tdPile.piled){ G.tdEscaped = true; G.celebEnd = G.t + 5; crowdCut(G.tdCrowd); G.tdCrowd = crowdReact(G.tdPile.team, true, false); sayVictory(); G.victoryEnd = G.t + (sayVictory.len || 1.6); G.tdPile.hahaT = HAHA_T; G.tdPile.bubbleT = Infinity; }   /* (user, v1.37) the bubble stays up for the rest of the celebration */   // the escape reward also shows a HA-HA! bubble (user, v1.33)
+  if (G.tdPile && !G.tdEscaped && G.knockT != null && G.t >= G.knockT + TD_CELEB && !G.tdPile.piled){ G.tdEscaped = true; G.celebEnd = G.t + 5; if (!gameEnding()){ crowdCut(G.tdCrowd); G.tdCrowd = crowdReact(G.tdPile.team, true, false); }   /* (v1.91) not on the game's last play: the crowd's reacting to the result */ sayVictory(); G.victoryEnd = G.t + (sayVictory.len || 1.6); G.tdPile.hahaT = HAHA_T; G.tdPile.bubbleT = Infinity; }   /* (user, v1.37) the bubble stays up for the rest of the celebration */   // the escape reward also shows a HA-HA! bubble (user, v1.33)
   /* (user, v1.21) the computer always goes after your scorer (was 65%): its closest man dives at him once; if he misses, the
      next closest who hasn't tried goes, and so on, until one knocks him down or they've all tried */
   const nextChaser = () => { let best = null, bd = 1e9;
@@ -2364,7 +2373,7 @@ function tdLive(dt){
     for (const p of G.all){ if (p.team !== T || p.dive || p.fallT > 0 || p.downT > 0 || dist(p,d) >= TACKLE) continue;
       if (p !== S){ d.dive = null; d.downT = d.downMax = DIVE_UP; d.vx = d.vy = 0; sfx('slide'); break; }   /* (user, v1.28) the scorer's teammates are a wall: the dive stops at the first one it reaches, and he stays standing */
       p.fallT = 0.4; p.backFall = true; p.vx = p.vy = 0; sfx('tackle');
-      if (p === S && !G.tdKnocked && G.t < TD_CELEB){ G.tdKnocked = true; G.knockT = G.t; crowdCut(G.tdCrowd); G.tdCrowd = crowdReact(G.home === T ? 1-T : G.home, G.home === T, true);   /* the home scorer knocked down: the long boo, the touchdown-length one (user, v1.61) */
+      if (p === S && !G.tdKnocked && G.t < TD_CELEB){ G.tdKnocked = true; G.knockT = G.t; if (!gameEnding()){ crowdCut(G.tdCrowd); G.tdCrowd = crowdReact(G.home === T ? 1-T : G.home, G.home === T, true); }   /* (v1.91) not on the game's last play */   /* the home scorer knocked down: the long boo, the touchdown-length one (user, v1.61) */
         sayHaha(); d.hahaT = HAHA_T;   /* (user, v1.34) the first dive that knocks the scorer down gets an automatic HA-ha, whoever made it */
         if (G.ball.state === 'held' && G.ball.carrier === S){ G.ball = {state:'fall', x:S.x, y:S.y, H0:0.9, t0:G.t || 0, dir:S.facing || 1}; G.armsUp = false; G.tdPile = d; G.kEvade = d !== me && !!me && d.team === me.team && rnd() < 0.5;   /* (user, v1.66) your computer teammate who knocked the scorer down tries to get away on half of them */ } } } }
   /* the man who stopped the spike stays down for the rest of the celebration, and so does everyone who piles on him */
