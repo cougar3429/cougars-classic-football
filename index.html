@@ -153,7 +153,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.81</small>
+    <small id="ver">Version 1.82</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -495,6 +495,13 @@ const SFX = {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t+0.01); g.gain.exponentialRampToValueAtTime(0.0001, t+1.3); o.connect(g); g.connect(FX); o.start(t); o.stop(t+1.35);
     const n = AC.createBufferSource(); n.buffer = noiseBuf(1.4); const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(600, t); lp.frequency.exponentialRampToValueAtTime(90, t+1.2);
     const ng = AC.createGain(); ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(0.6, t+0.01); ng.gain.exponentialRampToValueAtTime(0.0001, t+1.3); n.connect(lp); lp.connect(ng); ng.connect(FX); n.start(t); },
+  kick(){   /* (user's pick E, v1.82) the kicker's foot meeting the ball: a sharp foot smack + a tight, punchy quarter-second thud */
+    const t = AC.currentTime + 0.005, sm = AC.createBufferSource(); sm.buffer = noiseBuf(0.06); const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1600; bp.Q.value = 1.2;
+    const sg = AC.createGain(); sg.gain.setValueAtTime(0.0001, t); sg.gain.exponentialRampToValueAtTime(0.7, t+0.002); sg.gain.exponentialRampToValueAtTime(0.0001, t+0.05); sm.connect(bp); bp.connect(sg); sg.connect(FX); sm.start(t);
+    const b = t + 0.005, len = 0.25, o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(120, b); o.frequency.exponentialRampToValueAtTime(45, b+len*0.77);
+    g.gain.setValueAtTime(0.0001, b); g.gain.exponentialRampToValueAtTime(1.0, b+0.01); g.gain.exponentialRampToValueAtTime(0.0001, b+len); o.connect(g); g.connect(FX); o.start(b); o.stop(b+len+0.05);
+    const n = AC.createBufferSource(); n.buffer = noiseBuf(len+0.1); const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, b); lp.frequency.exponentialRampToValueAtTime(90, b+len*0.92);
+    const ng = AC.createGain(); ng.gain.setValueAtTime(0.0001, b); ng.gain.exponentialRampToValueAtTime(0.7, b+0.01); ng.gain.exponentialRampToValueAtTime(0.0001, b+len); n.connect(lp); lp.connect(ng); ng.connect(FX); n.start(b); n.stop(b+len+0.1); },
   thud(){   // the spiked ball hitting the turf: a small, soft thump (user, v0.95)
     const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(70, t+0.09); env(g, t, 0.003, 0.25, 0.11);
@@ -1142,11 +1149,82 @@ function newGame(receiver){   /* receiver: who gets the ball first, from the coi
        ts:[0,1].map(() => ({q:[0,0,0,0,0], pass:0, rush:0, comp:0, att:0, to:0, ret:0, sack:0, broken:0, ptd:0, rtd:0, dtd:0, top:0}))};   // per-team game stats for the stats screen (user, v1.64); q[4] is overtime
   G.home = DEMO ? 0 : (SIDE.home ? HUMAN : CPU);   // whose crowd it is (user, v0.61)
   G.firstPoss = G.poss; G.los = own35(G.poss); setFirstDown();
-  startHuddle(); G.camX = G.los; banner(TEAM[G.poss].name+' BALL FIRST');
+  G.pendingKick = {k: 1-G.poss, from:35}; startKickoff(); banner(TEAM[G.poss].name+' BALL FIRST');   /* the opening kickoff (user, v1.82) */
 }
 function setFirstDown(){ G.down = 1; const d = dirOf(G.poss);
   G.toGo = Math.min(10, (goalX(G.poss)-G.los)*d); }
 function changePoss(team, x){ G.poss = team; G.los = x; setFirstDown(); G.driveN = (G.driveN || 0) + 1; }   // every new drive is counted, for the drumline (v1.61)
+
+
+/* ===================== KICKOFFS (user, v1.82): NFL Dynamic Kickoff, simplified =====================
+   Kicked from the kicking team's 35 (a safety kick from its 20). The kicker's 6 teammates stand on the receiving team's 40;
+   the receiving team's 5 others stand in the setup zone (its 35 to 30); its 2 returners on its 5-yard line, one in each half.
+   The landing spot is random: 2 yards deep in the end zone 25%, the 5-yard line 50%, the 10-yard line 25%; centered in the top
+   or bottom half 50/50. The returner on that side goes to the spot and waits; the other runs to 5 yards in front of him to block.
+   Hang time = the time they need to get there (the slower of the two, plus 0.25 s). Nobody else moves until the catch. The kick is
+   always caught; the play goes live at the catch (your control starts; the clock starts). In the end zone, before he's left it,
+   the returner can take a knee (DOWN): touchback at the 35. Downed in the end zone without leaving it: touchback; after leaving it: safety. */
+function startNext(){ if (G.pendingKick) startKickoff(); else startHuddle(); }
+function startKickoff(){ const K = G.pendingKick.k, from = G.pendingKick.from || 35, R = 1-K; G.pendingKick = null;
+  const dK = dirOf(K), dR = -dK, gR = goalX(K), at = yd => gR + dR*yd, kickX = goalX(R) + dK*from;
+  Object.assign(G, {off:R, def:K, poss:R, d:dR});
+  const face = t => dirOf(t) > 0 ? 0 : Math.PI;
+  const kicker = mk('DB', K, kickX - dK*4, MID);
+  const cover = [0,1,2,3,4,5].map(i => mk('DB', K, at(40), 0.95 + i*(FW - 1.25)/5));
+  const setup = [0,1,2,3,4].map(i => mk('WR', R, at(i % 2 ? 31.5 : 34), 1.3 + i*(FW - 2.3)/4));
+  const r0 = mk('WR', R, at(5), FW*0.25), r1 = mk('WR', R, at(5), FW*0.75);
+  const rr = Math.random(), depth = rr < 0.25 ? -2 : rr < 0.75 ? 5 : 10, top = Math.random() < 0.5;
+  const lx = at(depth), ly = top ? FW*0.25 : FW*0.75, catcher = top ? r0 : r1, blocker = top ? r1 : r0, bt = {x: lx + dR*5, y: ly};
+  const hang = Math.max(KICK_PAN, Math.max(dist(blocker, bt), dist(catcher, {x:lx, y:ly}))/RUN + 0.25);   /* (user, v1.82) at least the 4 s camera pan; returners who get there early wait */
+  for (const p of [kicker, ...cover]) p.face = dK > 0 ? 0 : Math.PI;
+  for (const p of [...setup, r0, r1]) p.face = dK > 0 ? Math.PI : 0;
+  G.qb = catcher; G.wrs = [blocker, ...setup]; G.ols = []; G.lb = kicker; G.dbs = cover; G.dls = [];
+  G.all = [catcher, blocker, ...setup, kicker, ...cover];
+  const NUMS = {WR:[22,26,81,84,88,44,48], DB:[3,21,24,31,52,57,95]}, seen = {};
+  for (const p of G.all){ const k = p.role, i = seen[k] = (seen[k]||0); seen[k]++; p.num = (p === kicker) ? 3 : NUMS[k][(i + (k === 'DB' ? 1 : 0)) % 7]; p.skin = (p.num*7 + p.team*3) % 5; }
+  G.kick = {K, R, kickX, lx, ly, catcher, blocker, bt, hang, t:0, kicked:false, kt:0, leftEZ:false, gR, dR, camFrom: kickX + dK*3, camTo: lx + dR*6};
+  G.downed = null; G.downTacklers = null; G.tdCtl = null; G.tdChaser = null; G.brokeAt = null; G.tdBy = null; G.spike = null; G.armsUp = false; G.armsT = 0; G.throwT = -9; G.kneeler = null;
+  G.ball = {state:'tee', x:kickX, y:MID}; G.guessesDone = false; G.returning = false;
+  G.phase = 'kick'; G.mode = null; G.t = 0; G.formation = null; G.ctl = null; G.camX = G.kick.camFrom; G.los = lx;
+  bandPiece('charge3'); G.bandCount = 0;   /* (user, v1.82) CHARGE! (3 tiers + cheer) at the very beginning of every kickoff; like any band piece, it resets the band count */
+}
+const KICK_SET = 1.0, KICK_RUN = 0.7, KICK_PAN = 4, KICK_REACT = 0.4, KICK_LANE = 10;   /* pan 4 s (user: twice as long); return blockers react 0.4 s late (user: same as the DBs); cover men stay in their lanes until the returner is within 10 yds (user) */   /* the lineup shot, then the kicker's run-up to the ball */
+function kickStep(dt){ const k = G.kick, kk = G.lb, dK = dirOf(k.K);
+  if (k.wait == null) k.wait = isHuman(k.K);   /* (user, v1.82) your team kicking: the lineup holds until you press KICK, then the run-up starts */
+  if (k.wait){ if (input.btnEdge){ input.btnEdge = false; k.wait = false; k.t = KICK_SET; } else { G.camX = k.camFrom; return; } }
+  k.t += dt;
+  if (!k.kicked){
+    if (k.t >= KICK_SET) moveToward(kk, {x: k.kickX - dK*0.4, y: MID}, 4/KICK_RUN, dt);
+    if (k.t >= KICK_SET + KICK_RUN){ k.kicked = true; k.kt = 0; sfx('kick'); kk.kickPose = 0.35; kk.vx = kk.vy = 0; G.ball = {state:'kick', x:k.kickX, y:MID, z:0}; }
+    G.camX = k.camFrom; return; }
+  k.kt += dt; if (kk.kickPose > 0) kk.kickPose -= dt;
+  const f = Math.min(1, k.kt/k.hang), pan = Math.min(KICK_PAN, k.hang), e = Math.min(1, k.kt/pan), ease = e*e*(3 - 2*e);
+  G.ball.x = k.kickX + (k.lx - k.kickX)*f; G.ball.y = MID + (k.ly - MID)*f; G.ball.z = 4*16*f*(1-f);   // up and off the top of the screen
+  G.camX = k.camFrom + (k.camTo - k.camFrom)*ease;   /* the camera pans to the returners over 4 s */
+  /* the returners move from the kick: the catcher to the spot, the other to 5 yards in front of him */
+  if (moveToward(k.catcher, {x:k.lx, y:k.ly}, RUN, dt)) k.catcher.face = dK > 0 ? Math.PI : 0;
+  if (moveToward(k.blocker, k.bt, RUN, dt)) k.blocker.face = dK > 0 ? Math.PI : 0;
+  if (f >= 1) kickCaught();
+}
+function kickCaught(){ const k = G.kick, c = k.catcher;
+  c.x = k.lx; c.y = k.ly;
+  G.phase = 'live'; G.mode = 'run'; G.tapNoDir = false; G.liveT = 0; G.fdSounded = true; G.wasInt = false; G.complete = false; G.retFrom = null; G.offFumX = null; G.aimArmed = true; G.ballTeam = k.R; G.stats.plays++;
+  G.cq = {think:0, scramble:true}; G.fumText = null; G.wrAsg = null; G.wrAsgC = null; musicStop(); chantTick(false);
+for (const p of G.all){ p.tripT = 0; p.fallT = 0; p.pickT = 0; p.hitBefore = false; p.proneUp = false; p.dvRolled = false; p.slowT = 0; p.imm = new Map(); p.dive = null; p.downT = 0; p.timm = new Map(); p.spinT = 0; p.behindT = 0; p.boost = false; p.blockedT = 0; p.grappled = false; p.turned = false; p.backFall = false; }
+  G.grapple = null; G.ball = {state:'held', carrier:c};
+  if (isHuman(k.R)) G.ctl = {p:c, pending:false};
+  else if (isHuman(k.K)){ let best = null; for (const p of G.all) if (p.team === k.K && (!best || dist(p, c) < dist(best, c))) best = p; G.ctl = {p:best, pending:false}; }   /* the kicking-team player nearest the returner at the catch, for the whole return (user) */
+  else G.ctl = null;
+}
+/* during the return: has he left the end zone? and the DOWN button (take a knee) */
+function kickLive(){ const k = G.kick, c = G.ball.state === 'held' ? G.ball.carrier : null; if (!c || c.team !== k.R) return false;
+  if ((c.x - k.gR)*k.dR > 0) k.leftEZ = true;
+  if (k.cpuKnee == null){ k.cpuKnee = !isHuman(k.R) && !k.leftEZ && Math.random() < 0.25;   /* (user, v1.82) a computer returner who catches it in the end zone takes a knee 25% of the time */
+    if (k.cpuKnee){ c.vx = c.vy = 0; G.kneeler = c; G.kneelAt = performance.now(); endPlay('TOUCHBACK'); return true; } }
+  if (input.btnEdge && kickCanDown()){ input.btnEdge = false; c.vx = c.vy = 0; G.kneeler = c; G.kneelAt = performance.now(); endPlay('TOUCHBACK'); return true; }
+  return false; }
+function kickCanDown(){ const k = G.kick; if (!k || G.phase !== 'live') return false; const c = G.ball.state === 'held' ? G.ball.carrier : null;
+  return !!(c && c.team === k.R && isCtl(c) && !k.leftEZ && (c.x - k.gR)*k.dR <= 0); }
 
 function startHuddle(){
   const off = G.poss, def = 1-off, d = dirOf(off);
@@ -1790,7 +1868,10 @@ function runStep(dt){
   const c = G.ball.carrier, T = G.ballTeam, dirT = dirOf(T);
   const mates = G.all.filter(p => p.team === T && p !== c), opp = G.all.filter(p => p.team !== T);
   if (isCtl(c)) humanMove(c, roleSpd(c), dt); else cpuRun(c, dirT, opp, dt);
-  for (const o of opp){ if (isCtl(o)) humanMove(o, roleSpd(o), dt); else pursue(o, c, dt); }
+  const K = G.kick; if (K){ (K.hist = K.hist || []).push({t:G.liveT, x:c.x, y:c.y}); while (K.hist.length > 1 && K.hist[1].t <= G.liveT - KICK_REACT) K.hist.shift(); }
+  for (const o of opp){ if (isCtl(o)) humanMove(o, roleSpd(o), dt);
+    else if (K && !o.laneOff && dist(o, c) > KICK_LANE) moveToward(o, {x:o.x - K.dR*5, y:o.y}, roleSpd(o), dt);   /* (user, v1.82) kickoff cover: straight down his lane until the returner is within 10 yds, then he goes for him */
+    else { if (K) o.laneOff = true; pursue(o, c, dt); } }
   /* receivers blocking after a catch (user, v0.88/v0.89): each one takes a different defender, any position. The
      defenders closest to the ball carrier come first, and each gets the nearest receiver still free. They look again
      every 2 seconds (or right away if a man's defender is on the ground). */
@@ -1802,7 +1883,8 @@ function runStep(dt){
       for (const t of threats){ if (!free.length) break; let bi = 0; free.forEach((w,i) => { if (dist(w,t) < dist(free[bi],t)) bi = i; }); G.wrAsg.set(free[bi], t); free.splice(bi,1); }
     }
   }
-  for (const m of mates){ if (isCtl(m)) humanMove(m, roleSpd(m), dt); else blockAI(m, c, opp, dirT, dt, T === G.off && G.wrAsg ? G.wrAsg.get(m) : null); }
+  const cb = K && K.hist ? K.hist[0] : c;   /* (user, v1.82) kick returns: the blockers go by where the returner was 0.4 s ago, so they react to his moves instead of copying them */
+  for (const m of mates){ if (isCtl(m)) humanMove(m, roleSpd(m), dt); else blockAI(m, cb, opp, dirT, dt, T === G.off && G.wrAsg ? G.wrAsg.get(m) : null); }
 }
 
 // ---------- blocks: both at half speed for 1.5 s (v0.72). The same blocker can't block that player again until 2 s after the block ends;
@@ -1844,6 +1926,7 @@ function sim(dt){
     if (G.ctl && G.ctl.pending && (input.dirEdge || input.btnEdge || h.up || h.down || h.left || h.right)) G.ctl.pending = false; }
   /* dive (user, v0.24): on defense the button makes the defender you control dive in his running direction (8-way).
      He covers 1.5 yards in 0.3 s, then stays on the ground 0.8 s. No direction held = no running direction = no dive. */
+  if (G.kick && kickLive()) return;   /* kickoff return: left the end zone? take a knee? (v1.82) */
   if (input.btnEdge){ const dv = diverNow(); if (dv) tryDive(dv); }   // any player you control can dive any time (user, v0.69)
   stepDives(dt);
   qbDiveHit();
@@ -2021,7 +2104,7 @@ function startOT(){
 }
 function beginOT(receiver){
   G.ot = {A:receiver, B:1-receiver, bStarted:false, bDone:false}; G.otOver = false;
-  changePoss(receiver, own35(receiver)); startHuddle(); banner('OVERTIME', TEAM[receiver].name+' BALL', 2.2);
+  changePoss(receiver, own35(receiver)); G.pendingKick = {k:1-receiver, from:35}; startNext(); banner('OVERTIME', TEAM[receiver].name+' BALL', 2.2);
 }
 function spotText(){
   const fromOwn = Math.round((G.los - goalX(1-G.poss)) * dirOf(G.poss));
@@ -2037,6 +2120,7 @@ function advanceDowns(gain){
 function endPlay(type, info){
   const otFirst = !!(G.ot && !G.ot.bStarted), possBefore = G.poss;   // overtime bookkeeping: was this still the first possession, and whose ball was it
   const off = G.off, def = G.def, d = G.d; let text = '', sub = '', scored = false;
+  if (G.kick && type === 'SAFETY' && !G.kick.leftEZ) type = 'TOUCHBACK';   /* downed in the end zone on a kick he never brought out: touchback, not a safety (v1.82) */
   G.phase = 'dead'; G.t = 0; G.lastPlay = type;
   const bc = G.ball && G.ball.state === 'held' ? G.ball.carrier : null;
   playStats(type, info || {}, bc); const sc0 = G.score.slice();
@@ -2064,9 +2148,9 @@ function endPlay(type, info){
   if (!DEMO && Math.random() < 0.25) playRiff();   // stadium music on about 1 in 4 dead balls
   switch(type){
     case 'TD': { const T = info.team; G.score[T] += 7; G.stats.td[T]++; if (T === def) G.stats.pick6++;
-      text = 'TOUCHDOWN!'; sub = TEAM[T].name+' +7'; scored = true; G.lastScorer = T; changePoss(1-T, own35(1-T)); break; }
+      text = 'TOUCHDOWN!'; sub = TEAM[T].name+' +7'; scored = true; G.lastScorer = T; changePoss(1-T, own35(1-T)); G.pendingKick = {k:T, from:35}; break; }   /* the scoring team kicks off (v1.82) */
     case 'SAFETY': sfx('safety'); G.stats.safety++; G.score[def] += 2; text = 'SAFETY!'; sub = TEAM[def].name+' +2'; scored = true; G.lastScorer = def;
-      changePoss(def, own35(def)); break;
+      changePoss(def, own35(def)); G.pendingKick = {k:off, from:20}; break;   /* the safety kick, from the 20 (v1.82) */
     case 'POSS': text = info.text; sub = 'TOUCHBACK'; changePoss(info.team, own20(info.team)); break;
     case 'INTDOWN': { text = info.text || (G.fumText ? 'FUMBLE RECOVERED' : 'INTERCEPTED!');
       let x = info.x; if (x == null){ x = own20(def); sub = 'TOUCHBACK'; } else x = clamp(x, 10.5, 109.5);
@@ -2076,7 +2160,10 @@ function endPlay(type, info){
       if (G.ball.state === 'air'){ const b = G.ball, p = airBallPos(b), f = Math.min(1, b.t/b.T);
         G.ball = {state:'fall', x:p.x, y:p.y, H0:b.h*4*f*(1-f) + 0.75, t0:G.t || 0, dir:Math.sign(b.tx-b.sx) || 1}; G.brokeAt = p.x; }
       break;
-    case 'DOWN': { if (info.sack) G.stats.sack++;
+    case 'TOUCHBACK': text = 'TOUCHBACK'; changePoss(off, own35(off)); break;   /* kickoff touchback: the 35 (v1.82) */
+    case 'DOWN': if (G.kick){ const x = clamp(info.x, 10.5, 109.5), r = Math.round((x - G.kick.lx)*d);   /* end of a kickoff return: first and 10 there (v1.82) */
+        text = 'KICK RETURN'; sub = (r > 0 ? '+' : '') + r + ' YARDS'; changePoss(off, x); break; }
+      { if (info.sack) G.stats.sack++;
       const x = clamp(info.x, 10.5, 109.5), gain = (x-G.los)*d, g = Math.round(gain);
       text = info.sack ? 'SACK!' : (g>0?'+':'')+g+' YARDS';
       if (G.off === G.home && !info.sack && g >= 20) scoreHit();   /* a home offensive play of 20+ yards that doesn't score: the band's Score Hit (user, v1.76) */
@@ -2084,7 +2171,8 @@ function endPlay(type, info){
   }
   /* NFL-style (user, v1.21): the clock stops between plays after a score, an incomplete pass, a change of possession
      (interception, fumble lost, turnover on downs, touchback) or a ball out of bounds */
-  const clockStops = scored || type === 'INC' || G.poss !== possBefore || G.oob;
+  const clockStops = scored || type === 'INC' || type === 'TOUCHBACK' || G.poss !== possBefore || G.oob;
+  G.kick = null;
   G.oob = false;
   G.clockRun = !clockStops;
   G.prepUsed = 0;   /* a new play clock after every play (user, v1.65) */
@@ -2105,13 +2193,14 @@ function endPlay(type, info){
    count against passing, NFL style). Rushing yards: every other run. A fumble the defense recovers counts the yards to where the
    ball came out. Return yards: from where the defense got the ball to where the return ended. */
 function playStats(type, info, bc){ if (!G.ts) return; const off = G.off, def = G.def, d = G.d, T = G.ts[off];
-  if (type === 'TD'){ if (info.team === def) G.ts[def].dtd++; else if (G.complete) T.ptd++; else T.rtd++; }   /* touchdowns: passing, rushing, defensive (user, v1.65) */
+  if (type === 'TD' && !(G.kick && G.retFrom == null && info.team === off)){ if (info.team === def) G.ts[def].dtd++; else if (G.complete) T.ptd++; else T.rtd++; }   /* touchdowns: passing, rushing, defensive (user, v1.65) */
   const endX = type === 'TD' ? goalX(info.team) : info.x != null ? clamp(info.x, 10, 110) : null;
   if (type === 'DOWN' && info.sack) G.ts[def].sack++;
   if (G.retFrom != null){   // the defense had the ball: the offense's yards up to the turnover, then the return
     if (G.offFumX != null){ const g = (G.offFumX - G.los)*d; if (G.complete) T.pass += g; else T.rush += g; }
     if ((type === 'INTDOWN' || (type === 'TD' && info.team === def)) && endX != null) G.ts[def].ret += Math.max(0, (endX - G.retFrom)*dirOf(def));
     return; }
+  if (G.kick){ if ((type === 'DOWN' || (type === 'TD' && info.team === off)) && endX != null) T.ret += Math.max(0, (endX - G.kick.lx)*d); return; }   /* kickoff return yards (v1.82) */
   if ((type === 'DOWN' || (type === 'TD' && info.team === off)) && endX != null){ const g = (endX - G.los)*d; if (G.complete || info.sack) T.pass += g; else T.rush += g; } }
 /* the two-minute warning (user, v1.26), NFL style: in the 2nd and 4th quarters, and in the 2nd, 4th, ... overtime periods. The
    clock stops at the first dead ball at or under 2:00, and starts again at the snap. */
@@ -2130,10 +2219,10 @@ function nextPlay(){
     G.quarter++; G.clock = quarterSec(); G.clockRun = false; G.twoMinDone = false; G.twoMinPending = false; G.twoMinShow = false;   // overtime periods use the quarter length too (user, v1.21)
     G.flip = !G.flip; G.los = FL - G.los;   // the teams switch ends every quarter; the ball moves to the same yard line at the other end (user, v1.21)
     if (G.quarter > 5){ startHuddle(); banner('OVERTIME '+(G.quarter-4), TEAM[G.poss].name+' BALL'); return; }   // another 15-minute period; the team with the ball keeps it
-    if (G.quarter === 3){ changePoss(1-G.firstPoss, own35(1-G.firstPoss)); startHuddle(); if (DEMO) banner('HALFTIME', TEAM[G.poss].name+' BALL'); else showHalftime(); return; }   /* the halftime screen (user, v1.71) */
-    startHuddle(); banner('QUARTER '+G.quarter); return;
+    if (G.quarter === 3){ changePoss(1-G.firstPoss, own35(1-G.firstPoss)); G.pendingKick = {k:G.firstPoss, from:35}; startNext(); if (DEMO) banner('HALFTIME', TEAM[G.poss].name+' BALL'); else showHalftime(); return; }   /* the halftime screen (user, v1.71) */
+    startNext(); banner('QUARTER '+G.quarter); return;
   }
-  startHuddle();
+  startNext();
 }
 
 /* touchdown celebration (user, v0.94): 5 s. The scorer raises his hands while you hold the HORN button (the computer's
@@ -2396,6 +2485,7 @@ function update(dt){
       G.t += dt;
       if (!G.bigBanner && (isHuman(G.off) ? input.btnEdge : G.t > 0.9)){ sayHut(); snap(); }   /* no snap while the two-minute warning is up (user, v1.78) */   // "Hut! Hut!" on every snap (user, v0.26)
       break;
+    case 'kick': kickStep(dt); break;   /* the kickoff, up to the catch (v1.82) */
     case 'live': sim(dt); break;
     case 'dead':
       G.t += dt;
@@ -2415,9 +2505,11 @@ function update(dt){
   let fx = G.los;
   if (G.phase === 'dead' && G.tdBy) fx = G.tdBy.x;   // camera stays on the touchdown (user, v0.39)
   if (G.phase === 'dead' && G.tdBy && G.tdKnocked && G.tdPile) fx = G.tdPile.x;   // after the scorer is knocked down, it follows the knocker (user, v1.40)
-  if (G.phase === 'dead' && G.brokeAt != null) fx = G.brokeAt;   // a broken-up pass: the camera stays on the ball for 2 s (user, v0.97)
+  if (G.phase === 'dead' && G.brokeAt != null) fx = G.brokeAt;
+  if (G.phase === 'dead' && G.kneeler) fx = G.kneeler.x;   /* a kickoff downed in the end zone: the camera stays on him while he takes a knee (v1.82) */   // a broken-up pass: the camera stays on the ball for 2 s (user, v0.97)
   if (G.phase === 'live'){ const b = G.ball; fx = b.state==='air' ? b.sx+(b.tx-b.sx)*Math.min(1,b.t/b.T) : b.state==='snap' ? G.qb.x + G.d*4 : b.state==='loose' ? b.x : b.carrier.x + (G.mode==='pass' ? G.d*4 : 0); }
   else if (G.phase === 'formation' || G.phase === 'hwalk' || G.phase === 'routes' || G.phase === 'guess') fx = G.los;
+  if (G.phase === 'kick') fx = G.camX;   /* the kickoff moves the camera itself */
   G.camX += (fx - G.camX) * Math.min(1, dt*4);
   input.btnEdge = false; input.btnUpEdge = false; input.dirEdge = null; input.throwEdge = null; input.formKey = null;
   const fh = !(G.phase==='formation' && isHuman(G.off)); if ($('forms').hidden !== fh){ $('forms').hidden = fh; if (!fh) placeForms(); } else if (!fh && G.formsD !== G.d) placeForms();
@@ -2443,6 +2535,8 @@ function btnLabel(){
   if (G.phase === 'dead' && G.tdBy && G.tdCtl && G.tdCtl.team !== G.tdBy.team) return G.tdKnocked ? (G.tdCtl.piled ? '' : (G.tdPile && G.tdPile.piled) ? 'DIVE' : 'TAUNT') : 'DIVE';   /* (user, v1.66) back to DIVE once your teammate who knocked the scorer down is piled on */   // their touchdown celebration (v1.18)
   if (isHuman(G.off) && ['hwalk','guess','routes'].includes(G.phase)) return 'RESET';   // pre-play decisions (user, v0.36)
   if (G.phase==='guess' && isHuman(G.def) && G.waiting) return 'BLITZ';   // button alone = this DB blitzes (user, v0.61)
+  if (G.phase === 'kick') return G.kick && G.kick.wait ? 'KICK' : '';
+  if (kickCanDown()) return 'DOWN';   /* in the end zone with the kickoff: take a knee (user, v1.82) */
   if (G.phase==='presnap' && isHuman(G.off)) return 'HIKE';
   if (G.phase==='live' && isHuman(G.off) && G.mode==='pass' && G.ball.state==='held' && G.ball.carrier===G.qb) return 'THROW';
   if (diveDir(diverNow())) return 'DIVE';
@@ -2602,6 +2696,10 @@ function celebrate(p, t){
 function poseFor(p, moving, spd){
   const b = G.ball, ph = p.anim || 0, k = clamp01(spd/3.2);
   const run = (lean) => runPose(p.back ? -ph : ph, Math.max(0.35, k), lean);
+  if (p.kickPose > 0){ const f = 1 - p.kickPose/0.35;   /* the kicker's leg swings through the ball, then follows through (v1.82) */
+    return {lean:-0.15, hip:0.5, legs:[{t:-0.6 + 2.0*f, k:0.9 - 0.8*f}, {t:-0.1, k:0.15}], arms:[{u:1.2, e:0.2}, {u:-0.6, e:0.3}]}; }
+  if (p === G.kneeler && (G.phase === 'dead' || G.phase === 'gameover')){ const f = Math.min(1, (performance.now() - (G.kneelAt||0))/300), L = (a, b) => a + (b - a)*f;   /* taking a knee in the end zone (user, v1.82) */
+    return {lean:L(0.1, 0.05), hip:L(0.5, 0.3), legs:[{t:L(0.1, 1.45), k:L(0.1, 1.55)}, {t:L(0, -0.15), k:L(0.1, 1.7)}], arms:[{u:L(0.2, 0.5), e:L(0.2, 0.9)}, {u:L(0.1, 0.35), e:L(0.2, 1.0)}]}; }
   if (p.tripT > 0) return tackleFall(1 - p.tripT/0.4);   // tripped by a dive, falling with the play still live (user, v1.50)
   if (p.grappled && G.phase === 'live') return p === (G.grapple && G.grapple.c)
     ? {...runPose(p.anim||0, 0.35, 0.45), arms:[{u:0.6,e:1.6},{u:0.35,e:2.0}]}           // carrier straining forward
@@ -2882,6 +2980,10 @@ function drawBall(){
     const px = X(b.x), py = Y(clamp(b.y, 0, FW)), lift = (b.h + 0.12)*SY*0.9;
     ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(px, py, 6, 2.5, 0, 0, 7); ctx.fill();
     drawFootball(px, py - lift, b.left >= 0 ? b.t*14 : 0.15, 7); return; }
+  if (b.state === 'tee'){ drawFootball(X(b.x), Y(b.y) - 4, -Math.PI/2, BALL_PX/2); return; }   /* kickoff: standing on the tee (v1.82) */
+  if (b.state === 'kick'){ const px = X(b.x), py = Y(b.y), lift = b.z*SX;   /* kickoff: up and off the top of the screen, back down to the returner (v1.82) */
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(px, py, 6, 2.5, 0, 0, 7); ctx.fill();
+    drawFootball(px, py - 6 - lift, performance.now()/90, BALL_PX/2); return; }
   if (b.state === 'spot'){   // on the line, at the center's hands
     drawFootball(X(G.los), Y(MID) - 2, 0, BALL_PX/2); return; }
   if (b.state === 'snap'){   // flying back to the shotgun QB, rising from the turf to his hands
@@ -2977,7 +3079,7 @@ function draw(){
   if (zk){ ctx.fillStyle = C.dark; ctx.fillRect(0, HUD_H, W, H-HUD_H); ctx.save(); ctx.beginPath(); ctx.rect(0, HUD_H, W, H-HUD_H); ctx.clip();
     ctx.translate(W/2, FIELD_TOP + FIELD_PX/2); ctx.scale(2, 2); ctx.translate(-X(zk.x), -(Y(zk.y) - FIG*0.3)); }
   drawField();
-  if (G.phase !== 'gameover'){
+  if (G.phase !== 'gameover' && !G.kick){   /* no line of scrimmage or first-down line on a kickoff (v1.82) */
     const fd = G.los + G.d*G.toGo;
     drawPin(G.los, C.white);
     ctx.fillStyle = 'rgba(40,110,255,0.85)'; ctx.fillRect(X(G.los)-2.5, FIELD_TOP, 5, FIELD_PX);   // TV-style blue line of scrimmage, moves to each new down's spot (user, v0.60)
@@ -2993,7 +3095,7 @@ function draw(){
   let visitTarget = null;
   if (G.phase==='routes' && G.waiting && isHuman(G.off)) visitTarget = G.wrs[G.visit];
   if (G.phase==='guess' && G.waiting && isHuman(G.def)) visitTarget = G.dbs[G.visit];
-  if (G.phase !== 'gameover' && !zk) drawDownBox();
+  if (G.phase !== 'gameover' && G.phase !== 'kick' && !(G.phase === 'live' && G.kick) && !zk) drawDownBox();   /* no down box on kickoffs (v1.82) */
   const showKeys = G.phase === 'presnap' || G.phase === 'live';
   if (showKeys) drawThrowBadges(0);
   const caughtOrPicked = G.mode === 'loose' || G.mode === 'run' && G.ball.state === 'held' && G.ball.carrier !== G.qb;   // gone after a catch or interception (user, v0.25)
@@ -3027,6 +3129,15 @@ function draw(){
     ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
   if (G.phase !== 'gameover') drawBall();
   if (showKeys) drawThrowBadges(1);
+  /* (user, v1.82) the player you control, when he's off the screen: a "1P" badge pinned to that edge with an arrow pointing to him (offense or defense) */
+  if (ctl && G.phase !== 'gameover'){ const sx = X(ctl.x), side = sx < 0 ? -1 : sx > W ? 1 : 0;
+    if (side){ const bw = 40, bh = 22, bx = side < 0 ? 4 : W - 4 - bw, by = clamp(Y(ctl.y) - FIG*0.55, FIELD_TOP + 14, FIELD_BOT - 14) - bh/2;
+      ctx.save(); ctx.fillStyle = 'rgba(22,32,43,.88)'; ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2;
+      ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 5); else ctx.rect(bx, by, bw, bh); ctx.fill(); ctx.stroke();
+      ctx.font = '800 13px "Archivo Narrow","Arial Narrow",sans-serif'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffd23f';
+      if (side < 0){ drawArrowGlyph(bx + 10, by + bh/2, 'left', 12); ctx.textAlign = 'left'; ctx.fillText('1P', bx + 18, by + bh/2 + 1); }
+      else { drawArrowGlyph(bx + bw - 10, by + bh/2, 'right', 12); ctx.textAlign = 'right'; ctx.fillText('1P', bx + bw - 18, by + bh/2 + 1); }
+      ctx.restore(); } }
   if (zk) ctx.restore();
   drawHUD();
   /* on-field prompts removed (user, v0.61). Messages show over the scoreboard for a moment instead of across the field. */
