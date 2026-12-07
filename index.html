@@ -153,7 +153,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.87</small>
+    <small id="ver">Version 1.88</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -1183,7 +1183,7 @@ function startKickoff(){ const K = G.pendingKick.k, from = G.pendingKick.from ||
   const NUMS = {WR:[22,26,81,84,88,44,48], DB:[3,21,24,31,52,57,95]}, seen = {};
   for (const p of G.all){ const k = p.role, i = seen[k] = (seen[k]||0); seen[k]++; p.num = (p === kicker) ? 3 : NUMS[k][(i + (k === 'DB' ? 1 : 0)) % 7]; p.skin = (p.num*7 + p.team*3) % 5; }
   G.kick = {K, R, kickX, lx, ly, catcher, blocker, bt, hang, t:0, kicked:false, kt:0, leftEZ:false, gR, dR, camFrom: kickX + dK*3, camTo: lx + dR*6};
-  G.downed = null; G.downTacklers = null; G.tdCtl = null; G.tdChaser = null; G.brokeAt = null; G.tdBy = null; G.spike = null; G.armsUp = false; G.armsT = 0; G.throwT = -9; G.kneeler = null;
+  G.downed = null; G.downTacklers = null; G.tdCtl = null; G.tdChaser = null; G.brokeAt = null; G.tdBy = null; G.spike = null; G.armsUp = false; G.armsT = 0; G.throwT = -9; G.kneeler = null; G.sackers = null;
   G.ball = {state:'tee', x:kickX, y:MID}; G.guessesDone = false; G.returning = false;
   G.phase = 'kick'; G.mode = null; G.t = 0; G.formation = null; G.ctl = null; G.camX = G.kick.camFrom; G.los = lx;
   if (G.kickChargeLater) G.kickCharge = true; else { bandPiece('charge3'); G.bandCount = 0; }   /* (user, v1.85) the 2nd-half kickoff waits for START SECOND HALF, so its CHARGE! does too; */   /* (user, v1.82) CHARGE! (3 tiers + cheer) at the very beginning of every kickoff; like any band piece, it resets the band count */
@@ -1228,7 +1228,7 @@ function kickCanDown(){ const k = G.kick; if (!k || G.phase !== 'live') return f
   return !!(c && c.team === k.R && isCtl(c) && !k.leftEZ && (c.x - k.gR)*k.dR <= 0); }
 
 function startHuddle(){
-  G.kneeler = null;   /* (v1.86 fix) the knee is over: the camera no longer goes back to where he knelt when the next play ends */
+  G.kneeler = null; G.sackers = null;   /* (v1.86 fix) the knee is over: the camera no longer goes back to where he knelt when the next play ends */
   const off = G.poss, def = 1-off, d = dirOf(off);
   Object.assign(G, {off, def, d});
   G.oc = {x:G.los-d*5, y:MID}; G.dc = {x:G.los+d*2, y:MID};   // offense huddles 5 yards behind the line, defense near it (user, v0.25)
@@ -2127,7 +2127,9 @@ function endPlay(type, info){
   const bc = G.ball && G.ball.state === 'held' ? G.ball.carrier : null;
   playStats(type, info || {}, bc); const sc0 = G.score.slice();
   if (type === 'TD'){ for (const p of G.all){ p.blockedT = 0; p.slowT = 0; p.blockWith = null; p.throwT = 0; p.throwBy = null; p.throwV = null; }   /* v1.29 fix: a block still running when the touchdown was scored never ran down during the celebration, so that player couldn't dive */
-    G.tdBy = bc; G.tdOff = G.off; G.tdCtl = (G.ctl && G.ctl.p && isHuman(G.ctl.p.team)) ? G.ctl.p : (isHuman(G.def) ? humanDefender() || G.lb : null); /* v1.12 fix: was controlledPlayer(), which gives nobody once the play is dead */ G.tdKnocked = false; G.tdChaser = null; G.tdPile = null; G.tdDiver = null; G.shakeT = 0; for (const p of G.all){ p.tdVx = p.vx || 0; p.tdVy = p.vy || 0; p.tdArrived = false; p.boost = 1; p.slowT = 0; p.hahaT = 0; p.bubbleT = 0; } G.tdEscaped = false; G.celebEnd = null; G.knockT = null; G.victoryEnd = 0; G.freezeDone = false; G.freezeUntil = 0; }   /* no leftover catch-up boost or block slowdown (user, v1.24) */ else if (type === 'DOWN' || type === 'INTDOWN' || type === 'SAFETY'){ G.downed = bc; G.downAt = performance.now() - (G.downEarly ? 1000 : 0); G.downEarly = false; }
+    G.tdBy = bc; G.tdOff = G.off; G.tdCtl = (G.ctl && G.ctl.p && isHuman(G.ctl.p.team)) ? G.ctl.p : (isHuman(G.def) ? humanDefender() || G.lb : null); /* v1.12 fix: was controlledPlayer(), which gives nobody once the play is dead */ G.tdKnocked = false; G.tdChaser = null; G.tdPile = null; G.tdDiver = null; G.shakeT = 0; for (const p of G.all){ p.tdVx = p.vx || 0; p.tdVy = p.vy || 0; p.tdArrived = false; p.boost = 1; p.slowT = 0; p.hahaT = 0; p.bubbleT = 0; } G.tdEscaped = false; G.celebEnd = null; G.knockT = null; G.victoryEnd = 0; G.freezeDone = false; G.freezeUntil = 0; }   /* no leftover catch-up boost or block slowdown (user, v1.24) */ else if (type === 'DOWN' || type === 'INTDOWN' || type === 'SAFETY'){ G.downed = bc; G.downAt = performance.now() - (G.downEarly ? 1000 : 0); G.downEarly = false;
+    const sack = (type === 'DOWN' && info && info.sack) || (type === 'SAFETY' && !G.kick && bc && bc === G.qb && (G.mode === 'pass' || bc.tripSack));
+    G.sackers = sack && G.downTacklers && G.downTacklers.length ? G.downTacklers.slice() : null; }   /* (user, v1.88) a sack (safeties too): every tackler gets up and holds his hands up until the next play */
   if (type === 'DOWN' || type === 'INTDOWN' || type === 'SAFETY') sfx('whistle');   // runner down: whistle
   /* whose good play was it? (user, v0.61) Offense: touchdown, first down, 5+ yards. Defense: sack, interception, fumble recovered
      from the other team, safety, or holding the gain under 2 yards (not a first down or TD). An incomplete pass counts for nobody. */
@@ -2726,6 +2728,10 @@ function poseFor(p, moving, spd){
             arms:[{u:0.35+0.6*(1-g),e:0.2},{u:0.25+0.6*(1-g),e:0.2}], lying:true, dove:true, fall:1-g};   // pushing up off the turf
   }
   if (G.phase === 'dead' || G.phase === 'gameover'){
+    if (G.sackers && G.sackers.includes(p)){ const el = (performance.now() - (G.downAt||0))/1000;   /* (user, v1.88) a sacker: goes down with the QB (0.4 s), gets up the way he went down (0.7 s), then both hands up like a touchdown */
+      if (el < 0.4) return tackleFall(el/0.4);
+      if (el < 1.1) return tackleFall(1 - (el - 0.4)/0.7);
+      return POSES.cheer(performance.now()/1000); }
     if (p === G.downed || (G.downTacklers && G.downTacklers.includes(p))){ const f = Math.min(1, (performance.now() - (G.downAt||0))/400);
       return tackleFall(f); }
     if (G.tdBy && moving && G.phase === 'dead'){   // running around during the celebration (v1.11): the scorer keeps his hands up while you hold HORN
