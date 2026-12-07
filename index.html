@@ -153,7 +153,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.86</small>
+    <small id="ver">Version 1.87</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -2453,8 +2453,8 @@ function update(dt){
       else if (!G.inForm){ G.inForm = true; G.bandCount = G.bandCount || 0;
         if (G.driveBand) G.driveBand = false;   /* the band already played as this home drive started: that's this play's band */
         else { const chant = (G.down === 3 || G.down === 4) && G.def === G.home, twoMinSoon = twoMinDue() && G.clock - PLAY_CLOCK <= 120;
-          if (G.down === 2 && G.off === G.home && Math.random() < 0.5){ bandPiece('charge3'); G.bandCount = 0; }   /* (user, v1.81) CHARGE! (3 tiers) on half the home team's 2nd downs on offense, as formation selection starts; it wins over the band */
-          else if (G.bandCount >= 3 && !chant && !twoMinSoon) drumline(); else G.bandCount++; } } }
+          /* (user, v1.87) CHARGE! only plays at kickoffs: the 2nd-down CHARGE! (v1.81) is gone */
+          if (G.bandCount >= 3 && !chant && !twoMinSoon) drumline(); else G.bandCount++; } } }
     if (G && G.clockRun && !G.paused && ['formation','hwalk','routes','align','presnap'].includes(G.phase)){
       /* (user, v1.65) play clock: at most PLAY_CLOCK game seconds run off while a team gets ready; then the game clock stops until the snap (both teams) */
       const due = twoMinDue(), c0 = G.clock, run = Math.min(dt*CLOCK_SCALE, Math.max(0, PLAY_CLOCK - (G.prepUsed || 0))); G.prepUsed = (G.prepUsed || 0) + run; G.clock = Math.max(0, G.clock - run); topAdd(G.off, c0 - G.clock); if (c0 > 0 && G.clock <= 0) sfx('buzzer');   // the arena buzzer at 0:00 (user, v1.57)
