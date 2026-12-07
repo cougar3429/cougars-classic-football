@@ -153,7 +153,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <input type="range" class="vspeed" min="50" max="150" step="5" aria-label="Game speed"></label></div>
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
-    <small id="ver">Version 1.82</small>
+    <small id="ver">Version 1.83</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -1198,6 +1198,7 @@ function kickStep(dt){ const k = G.kick, kk = G.lb, dK = dirOf(k.K);
     if (k.t >= KICK_SET + KICK_RUN){ k.kicked = true; k.kt = 0; sfx('kick'); kk.kickPose = 0.35; kk.vx = kk.vy = 0; G.ball = {state:'kick', x:k.kickX, y:MID, z:0}; }
     G.camX = k.camFrom; return; }
   k.kt += dt; if (kk.kickPose > 0) kk.kickPose -= dt;
+  if (!(kk.kickPose > 0) && (FL/2 - kk.x)*dK > 0) moveToward(kk, {x: FL/2, y: kk.y}, roleSpd(kk), dt);   /* (user, v1.83; NFL rule) after his follow-through the kicker runs downfield, but can't cross the 50 until the catch */
   const f = Math.min(1, k.kt/k.hang), pan = Math.min(KICK_PAN, k.hang), e = Math.min(1, k.kt/pan), ease = e*e*(3 - 2*e);
   G.ball.x = k.kickX + (k.lx - k.kickX)*f; G.ball.y = MID + (k.ly - MID)*f; G.ball.z = 4*16*f*(1-f);   // up and off the top of the screen
   G.camX = k.camFrom + (k.camTo - k.camFrom)*ease;   /* the camera pans to the returners over 4 s */
