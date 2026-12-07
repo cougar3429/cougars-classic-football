@@ -157,7 +157,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
       <div class="row"><label>Controls</label><div class="seg" role="group" aria-label="Move the controls"><button type="button" id="ctlmove">MOVE</button><button type="button" id="ctlreset">RESET</button></div></div>
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <span class="vspeed"><button type="button" class="sdn" aria-label="Slower">&minus;</button><b class="sval">5</b><button type="button" class="sup" aria-label="Faster">+</button></span></label></div>
-    <small id="ver">Version 1.93</small>
+    <small id="ver">Version 1.94</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -561,7 +561,7 @@ function fingerWhistle(st, out){ const f = 2300 + Math.random()*1200, r = Math.r
            : r < 0.7 ? [[0,f],[0.45+Math.random()*0.3,f*1.01],[0.7+Math.random()*0.3,f*0.7]]   // holds, then drops
            : [[0,f*0.9],[0.25,f*1.1],[0.5,f*0.95],[0.75,f*1.1]];                          // warbles
   crowdWhistle(st, pts, 0.032 + Math.random()*0.02, out); }   // about 35% quieter (user, v1.12)
-function crowdCheer(big, fd, at){   /* at: start later, on the audio clock (v1.81, CHARGE!'s cheer) */   // fd: a first down gets a 4 s cheer (user, v1.05)   // crowd roar; a touchdown gets the long one with a couple of horn blasts
+function crowdCheerLive(big, fd, at){   /* at: start later, on the audio clock (v1.81, CHARGE!'s cheer) */   // fd: a first down gets a 4 s cheer (user, v1.05)   // crowd roar; a touchdown gets the long one with a couple of horn blasts
   try { if (!AC || !CROWD || VOL.crowd <= 0) return null;
     const t = Math.max(AC.currentTime, at || 0), out = AC.createGain(); out.connect(CROWD);   // its own bus, so it can be cut off (v1.11)
     const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 0.7;
@@ -582,7 +582,7 @@ function crowdCheer(big, fd, at){   /* at: start later, on the audio clock (v1.8
 }
 /* crowd booing (user's picks "B" and "C", v1.05, chosen at random each time): about 30 voices on an "oo" vowel, sliding
    down, with the stadium echo. "C" comes in waves: it swells, dips and swells again. Touchdown 7 s, first down / sack 4 s, else 2-3 s. */
-function crowdBoo(big, fd, at){   /* at: start later, on the audio clock (v1.91, the end-of-game boo) */
+function crowdBooLive(big, fd, at){   /* at: start later, on the audio clock (v1.91, the end-of-game boo) */
   try { if (!AC || !CROWD || VOL.crowd <= 0) return null; const out = AC.createGain(); out.connect(CROWD); out.connect(chantRev()); const t = Math.max(AC.currentTime, at || 0), len = big ? 7 : fd ? 4 : 2 + Math.random(), waves = Math.random() < 0.5;
     const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1.6, t+0.4);
     if (waves){ g.gain.linearRampToValueAtTime(0.8, t+len*0.375); g.gain.linearRampToValueAtTime(1.6, t+len*0.575); }
@@ -641,7 +641,7 @@ function chantRev(){
   rev.buffer = ir; const rg = AC.createGain(); rg.gain.value = 0.35; rev.connect(rg); rg.connect(CROWD);
   CHANT_REV = {ctx:AC, node:rev}; return rev;
 }
-function chantOnce(t){
+function chantOnceLive(t){
   const bus = AC.createGain(); bus.gain.value = 0.85; bus.connect(CROWD); bus.connect(chantRev()); CHANT.buses.push(bus);
   const bank = (name, st, dur, peak) => { const g = AC.createGain(); g.gain.setValueAtTime(0.0001, st); g.gain.exponentialRampToValueAtTime(peak, st+0.04);
       g.gain.setValueAtTime(peak, st+dur-0.06); g.gain.exponentialRampToValueAtTime(0.0001, st+dur); g.connect(bus);
@@ -675,34 +675,13 @@ function chantTick(on){
     if (AC.currentTime > CHANT.next - 0.1){ chantOnce(CHANT.next); CHANT.next += 1.96; CHANT.buses = CHANT.buses.slice(-3); }   // DEE, FENSE, CLAP, CLAP: four beats of 0.49 s (v1.03)
   } catch (e) {}
 }
-/* stadium music (user, v0.61): short original organ riffs, on about 1 in 4 dead balls, never during a live play */
-const RIFFS = [
-  [[60,1],[64,1],[67,1],[69,1],[67,1],[64,1],[67,1],[72,3]],
-  [[60,1],[61,1],[62,1],[63,1],[64,1],[65,1],[66,1],[67,1],[68,1],[69,1],[70,1],[71,1],[72,4]],
-  [[57,1],[60,1],[62,1],[64,2],[62,1],[60,1],[57,3],[0,1],[57,1],[60,1],[62,1],[64,3]],
-  [[[65,69,72],2],[0,1],[[67,71,74],2],[0,1],[[72,76,79],4]],
-  [[48,1],[55,1],[60,1],[55,1],[48,1],[55,1],[60,1],[64,1],[65,1],[64,1],[62,1],[60,3]],
-  [[62,1],[62,1],[65,1],[62,1],[67,2],[65,1],[69,1],[67,1],[74,4]]
-];
+/* (user, v1.94) the stadium organ riffs were removed: the band replaced them. musicStop() stays for the places that call it. */
 let MUSICNOW = null;
-function playRiff(){
-  try { if (!AC || !MUSIC || VOL.music <= 0) return;
-    const bus = AC.createGain(); bus.gain.value = 1; bus.connect(MUSIC); MUSICNOW = bus;
-    const riff = RIFFS[Math.floor(Math.random()*RIFFS.length)], beat = 0.17; let t = AC.currentTime + 0.05;
-    for (const [n, len] of riff){ const notes = Array.isArray(n) ? n : (n ? [n] : []), dur = len*beat;
-      for (const m of notes){ const f = 440*Math.pow(2, (m-69)/12), g = AC.createGain();
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07/notes.length**0.5, t+0.012); g.gain.setValueAtTime(0.07/notes.length**0.5, t+dur*0.85); g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
-        [[1,1],[2,0.55],[3,0.3],[4,0.18],[6,0.08]].forEach(([h,a]) => { const o = AC.createOscillator(), og = AC.createGain(); o.type = 'sine'; o.frequency.value = f*h; og.gain.value = a;
-          o.connect(og); og.connect(g); o.start(t); o.stop(t+dur+0.02); });
-        g.connect(bus); }
-      t += dur; }
-  } catch (e) {}
-}
 function musicStop(){ try { if (!MUSICNOW) return; const t = AC.currentTime, b = MUSICNOW; MUSICNOW = null;
   b.gain.cancelScheduledValues(t); b.gain.setValueAtTime(b.gain.value, t); b.gain.linearRampToValueAtTime(0, t+0.2); } catch (e) {} }
 /* ---------- stadium atmosphere (user's picks, v1.61) ---------- */
 /* the long crowd "OOOOOH..." that sinks into a groan, 2 s: 14 voices on an "oo" vowel, each a little different */
-function crowdOooh(){
+function crowdOoohLive(){
   try { if (!AC || !CROWD || VOL.crowd <= 0) return null; const t = AC.currentTime + 0.02, dur = 2.0, out = AC.createGain(); out.gain.value = 0.55; out.connect(CROWD);
     const F = [[380,1,5],[850,0.5,7],[2300,0.1,9]];
     for (let i = 0; i < 14; i++){ const st = t + Math.random()*0.08, f = 150 + Math.random()*110, o = AC.createOscillator(); o.type = 'sawtooth';
@@ -838,6 +817,17 @@ const BANDP = {
   ], { sn:'x...o.goo...o.gox...o.goo...r...x...o.goo...o.gox...o.goo...r...x...o.goo...o.gox...o.goo...r...x.x.x.x.o.o.o.o.r...r...x...x...',
        bd:'1...2...1...2...1...2...1...2...3...4...3...4...3...4...3...4...1...2...1...2...1...2...1...2...5...4...3...2...U.......U.......',
        cy:'C...............c...............C...............c...............C...............c...............c...c...c...c...C.......C.......' }],
+  /* (user's pick "A. Triple stab + drum groove", v1.94): home touchdowns. da-da-da DAAAH from the brass, then snares, tenors and
+     basses, ending on three big hits. 140 bpm, about 5 s */
+  tdstab: [140, [
+    ['tpt',  'F5/.25! F5/.25! F5/.25! r/.25 Bb5/1.25! r/.75'],
+    ['mel',  'Bb4/.25! Bb4/.25! Bb4/.25! r/.25 D5/1.25! r/.75'],
+    ['tbn',  'D4/.25! D4/.25! D4/.25! r/.25 F4/1.25! r/.75'],
+    ['tuba', 'Bb2/.25! Bb2/.25! Bb2/.25! r/.25 Bb1/1.25! r/.75'],
+  ], { sn:'xxx.x...x..xx.x.x..xr...x..xx.x.x.x.r...x.x.x...',
+       tn:'..........1...2...1..4....1...2.3.4.1.2.........',
+       bd:'UUU.U...1.1.3.1.2.2.4.2.1.1.3.1.5.4.3.2.U.U.U...',
+       cy:'....C...C...............C...................C...' }],
   tdhit: [120, [
     ['tpt',  'F5/.5! r/.25 F5/.25! r/.5 F5/.5! r/1 Bb5/.5! r/.5 Bb4+D5+F5+Bb5/4!'],
     ['tbn',  'D4/.5! r/.25 D4/.25! r/.5 D4/.5! r/1 F4/.5! r/.5 Bb3+D4+F4/4!'],
@@ -931,7 +921,7 @@ function bandPieceLive(name, at){
    played like a recording. Building them live while playing was too much work for a phone (static, or silence). Until a piece is
    built, it plays live as before. The stomp is built 3 times so its crowd HAY!s still vary. Pieces start with no extra delay. ---------- */
 const BCACHE = {}; let BAKING = false, BCHEER = null;
-const BAKE_LIST = [['d1', 1], ['d0', 1], ['d2', 1], ['stomp', 3], ['charge3', 1], ['herewego', 1], ['d3', 1], ['tdhit', 1], ['fight', 1]];
+const BAKE_LIST = [['d1', 1], ['d0', 1], ['d2', 1], ['stomp', 3], ['charge3', 1], ['herewego', 1], ['d3', 1], ['tdhit', 1], ['tdstab', 1], ['fight', 1]];
 function bandLive(key, at){ return /^d\d$/.test(key) ? drumline0(+key[1]) : bandPieceLive(key, at); }
 async function bakeOne(key){ const SR = 44100, off = new OfflineAudioContext(1, SR*20, SR);
   const sv = {AC, MUSIC, CROWD, vol: VOL.music, BE: BAND_END, bc: (typeof G !== 'undefined' && G) ? G.bandCount : undefined}; let r, cheer;
@@ -941,7 +931,27 @@ async function bakeOne(key){ const SR = 44100, off = new OfflineAudioContext(1, 
   if (!r) return; const full = await off.startRendering(), L = Math.min(full.length, Math.ceil((r.len + 2)*SR));
   const buf = new AudioBuffer({length: L, numberOfChannels: 1, sampleRate: SR}); buf.copyToChannel(full.getChannelData(0).subarray(0, L), 0);
   (BCACHE[key] = BCACHE[key] || []).push({buf, len: r.len, cheer}); }
+/* ---------- (user, v1.94) the crowd, pre-built too: every reaction (boos, cheers, the OOOH, one DEE-FENSE chant) is built twice
+   in the background after START, before the band, and played like a recording, picked at random. Built live while the band
+   played, they came out staticky on a phone. Until a reaction is built, it plays live as before. ---------- */
+const CCACHE = {};
+const CROWD_BAKE = [['boo:big', () => crowdBooLive(true, false), 7], ['boo:fd', () => crowdBooLive(false, true), 4], ['boo:sm', () => crowdBooLive(false, false), 3],
+  ['cheer:big', () => crowdCheerLive(true, false), 7], ['cheer:fd', () => crowdCheerLive(false, true), 4], ['cheer:sm', () => crowdCheerLive(false, false), 3],
+  ['oooh', () => crowdOoohLive(), 2.2], ['chant', () => chantOnceLive(0), 2.0]];
+async function bakeCrowd(key, fn, len){ const SR = 44100, off = new OfflineAudioContext(1, Math.ceil(SR*(len + 2)), SR);
+  const sv = {AC, CROWD, vol: VOL.crowd, rev: CHANT_REV, ch: CHANT}; AC = off; CROWD = off.createGain(); CROWD.connect(off.destination); VOL.crowd = 1; CHANT_REV = null; CHANT = {buses: []};
+  try { fn(); } finally { AC = sv.AC; CROWD = sv.CROWD; VOL.crowd = sv.vol; CHANT_REV = sv.rev; CHANT = sv.ch; }
+  (CCACHE[key] = CCACHE[key] || []).push(await off.startRendering()); }
+/* play a built reaction at time 'at' (or now) on its own bus, so it can still be cut off; null if it isn't built yet */
+function crowdPlay(key, at){ const bs = CCACHE[key]; if (!bs || !bs.length) return null;
+  const t = Math.max(AC.currentTime, at || 0), out = AC.createGain(); out.connect(CROWD); const src = AC.createBufferSource(); src.buffer = bs[Math.floor(Math.random()*bs.length)]; src.connect(out); src.start(t); return out; }
+const crowdSize = (big, fd) => big ? 'big' : fd ? 'fd' : 'sm';
+function crowdCheer(big, fd, at){ try { if (!AC || !CROWD || VOL.crowd <= 0) return null; return crowdPlay('cheer:' + crowdSize(big, fd), at) || crowdCheerLive(big, fd, at); } catch (e) { return null; } }
+function crowdBoo(big, fd, at){ try { if (!AC || !CROWD || VOL.crowd <= 0) return null; return crowdPlay('boo:' + crowdSize(big, fd), at) || crowdBooLive(big, fd, at); } catch (e) { return null; } }
+function crowdOooh(){ try { if (!AC || !CROWD || VOL.crowd <= 0) return null; return crowdPlay('oooh') || crowdOoohLive(); } catch (e) { return null; } }
+function chantOnce(t){ const b = CCACHE.chant && CCACHE.chant.length ? crowdPlay('chant', t) : null; if (b){ b.gain.value = 1; CHANT.buses.push(b); } else chantOnceLive(t); }
 async function bakeAll(){ if (BAKING || typeof OfflineAudioContext === 'undefined') return; BAKING = true;
+  for (const [key, fn, len] of CROWD_BAKE) for (let i = 0; i < 2; i++){ try { await bakeCrowd(key, fn, len); } catch (e) {} await new Promise(res => setTimeout(res, 150)); }
   for (const [key, n] of BAKE_LIST) for (let i = 0; i < n; i++){ try { await bakeOne(key); } catch (e) {} await new Promise(res => setTimeout(res, 250)); } }
 /* play a piece: the pre-built copy if it's ready, otherwise live. at = start later (audio clock). Returns {out, len} */
 function bandPlay(key, at){ let r;
@@ -1197,7 +1207,7 @@ function startKickoff(){ const K = G.pendingKick.k, from = G.pendingKick.from ||
   G.phase = 'kick'; G.mode = null; G.t = 0; G.formation = null; G.ctl = null; G.camX = G.kick.camFrom; G.los = lx;
   if (G.kickChargeLater) G.kickCharge = true; else { bandPiece('charge3'); G.bandCount = 0; }   /* (user, v1.85) the 2nd-half kickoff waits for START SECOND HALF, so its CHARGE! does too; */   /* (user, v1.82) CHARGE! (3 tiers + cheer) at the very beginning of every kickoff; like any band piece, it resets the band count */
 }
-const KICK_SET = 1.0, KICK_RUN = 0.7, KICK_PAN = 4, KICK_REACT = 0.4, KICK_LANE = 5;   /* pan 4 s (user: twice as long); return blockers react 0.4 s late (user: same as the DBs); cover men stay in their lanes until the returner is within 5 yds (user, v1.84; was 10) */   /* the lineup shot, then the kicker's run-up to the ball */
+const KICK_LEAD = 4, KICK_SET = 1.0, KICK_RUN = 0.7, KICK_PAN = 4, KICK_REACT = 0.4, KICK_LANE = 5;   /* pan 4 s (user: twice as long); return blockers react 0.4 s late (user: same as the DBs); cover men stay in their lanes until the returner is within 5 yds (user, v1.84; was 10) */   /* the lineup shot, then the kicker's run-up to the ball */
 /* (user, v1.93) your kickoff: up or down picks the half of the field it lands in (top or bottom). The last up or down you pressed
    before KICK counts, or the one you're holding as you press it; none = random, as before. The depth stays random. */
 function kickSide(top){ const k = G.kick; if (top === k.top) return; k.top = top;
@@ -1232,7 +1242,7 @@ function kickCaught(){ const k = G.kick, c = k.catcher;
 for (const p of G.all){ p.tripT = 0; p.fallT = 0; p.pickT = 0; p.hitBefore = false; p.proneUp = false; p.dvRolled = false; p.slowT = 0; p.imm = new Map(); p.dive = null; p.downT = 0; p.timm = new Map(); p.spinT = 0; p.behindT = 0; p.boost = false; p.blockedT = 0; p.grappled = false; p.turned = false; p.backFall = false; }
   G.grapple = null; G.ball = {state:'held', carrier:c};
   if (isHuman(k.R)) G.ctl = {p:c, pending:false};
-  else if (isHuman(k.K)){ let best = null; for (const p of G.all) if (p.team === k.K && (!best || dist(p, c) < dist(best, c))) best = p; G.ctl = {p:best, pending:false}; }   /* the kicking-team player nearest the returner at the catch, for the whole return (user) */
+  else if (isHuman(k.K)){ let best = null; for (const p of G.all) if (p.team === k.K && (!best || dist(p, c) < dist(best, c))) best = p; G.ctl = {p:best, pending:true, padOnly:true}; }   /* (user, v1.94) the computer runs him (his lane, then the returner) until you take over with the D-pad */   /* the kicking-team player nearest the returner at the catch, for the whole return (user) */
   else G.ctl = null;
 }
 /* during the return: has he left the end zone? and the DOWN button (take a knee) */
@@ -1450,6 +1460,7 @@ function tryDive(who){
 /* the player the button would dive with right now, if any (the button's label, and what a press does) */
 function diverNow(){
   if (G.phase === 'live'){
+    if (G.ctl && G.ctl.pending && G.ctl.padOnly) return null;   /* kickoff cover man the computer is still running: the button does nothing until you take over (v1.94) */
     if (isHuman(G.def)) return G.ctl ? (G.ctl.p.team === G.def ? G.ctl.p : null) : G.lb;
     if (isHuman(G.off) && (G.mode === 'run' || G.mode === 'loose') && G.ctl) return G.ctl.p;
     return null; }
@@ -1465,7 +1476,7 @@ function cpuDives(){
   const c = b.carrier, T = c.team, me = controlledPlayer();
   if (G.dvCarrier !== c){ G.dvCarrier = c; for (const p of G.all) p.dvRolled = false; }
   for (const p of G.all){
-    if (p.team === T || (p === me && isHuman(p.team))) continue;
+    if (p.team === T || (p === me && isHuman(p.team) && !(G.ctl && G.ctl.pending && G.ctl.padOnly))) continue;   /* (v1.94) the kickoff cover man dives like any computer player until you take him over */
     if (p.role === 'OL' || p.role === 'DL') continue;                 // computer linemen never dive (user, v0.70)
     if ((c.x - p.x)*dirOf(T) <= 0) continue;    // only once the runner is past him and he's chasing (user, v0.70)
     /* v0.74 fix: "in range" now means the dive actually gets to him, counting where he runs during the dive.
@@ -1893,17 +1904,17 @@ function cpuShouldDive(c, dirT, chasers){
 function pursue(p, c, dt){
   const vx = c.vx || 0, vy = c.vy || 0, inFront = (p.x - c.x)*vx + (p.y - c.y)*vy > 0;
   moveToward(p, inFront ? c : {x:c.x+vx*0.25, y:c.y+vy*0.25}, roleSpd(p), dt); }
-function blockAI(m, c, chasers, dirT, dt, mine){
+function blockAI(m, c, chasers, dirT, dt, mine, lead){
   let th = mine || null, bs = 1e9;   // his assigned DB (receivers, v0.88), or else the chaser nearest this blocker, among those that matter
   if (!th) for (const o of chasers){ if ((o.imm.get(m)||0) > 0 || dist(o,c) > 9) continue; const s = dist(o,m) + dist(o,c)*0.5; if (s < bs){ bs = s; th = o; } }
-  const t = th ? {x:th.x+(c.x-th.x)*0.25, y:th.y+(c.y-th.y)*0.25} : {x:c.x+dirT*2, y:c.y};
+  const t = th ? {x:th.x+(c.x-th.x)*0.25, y:th.y+(c.y-th.y)*0.25} : {x:c.x+dirT*(lead || 2), y:c.y};
   moveToward(m, t, roleSpd(m), dt);
 }
 function runStep(dt){
   const c = G.ball.carrier, T = G.ballTeam, dirT = dirOf(T);
   const mates = G.all.filter(p => p.team === T && p !== c), opp = G.all.filter(p => p.team !== T);
   if (isCtl(c)) humanMove(c, roleSpd(c), dt); else cpuRun(c, dirT, opp, dt);
-  const K = G.kick; if (K){ (K.hist = K.hist || []).push({t:G.liveT, x:c.x, y:c.y}); while (K.hist.length > 1 && K.hist[1].t <= G.liveT - KICK_REACT) K.hist.shift(); }
+  const K = G.kick; if (K){ (K.hist = K.hist || []).push({t:G.liveT, x:c.x, y:c.y, vx:c.vx || 0}); while (K.hist.length > 1 && K.hist[1].t <= G.liveT - KICK_REACT) K.hist.shift(); }
   for (const o of opp){ if (isCtl(o)) humanMove(o, roleSpd(o), dt);
     else if (K && !o.laneOff && dist(o, c) > KICK_LANE) moveToward(o, {x:o.x - K.dR*5, y:o.y}, roleSpd(o), dt);   /* (user, v1.82) kickoff cover: straight down his lane until the returner is within 5 yds, then he goes for him */
     else { if (K) o.laneOff = true; pursue(o, c, dt); } }
@@ -1919,7 +1930,7 @@ function runStep(dt){
     }
   }
   const cb = K && K.hist ? K.hist[0] : c;   /* (user, v1.82) kick returns: the blockers go by where the returner was 0.4 s ago, so they react to his moves instead of copying them */
-  for (const m of mates){ if (isCtl(m)) humanMove(m, roleSpd(m), dt); else blockAI(m, cb, opp, dirT, dt, T === G.off && G.wrAsg ? G.wrAsg.get(m) : null); }
+  for (const m of mates){ if (isCtl(m)) humanMove(m, roleSpd(m), dt); else blockAI(m, cb, opp, dirT, dt, T === G.off && G.wrAsg ? G.wrAsg.get(m) : null, K && m === K.blocker ? Math.max(1, KICK_LEAD + (cb.vx || 0)*dirT*KICK_REACT) : 0); }   /* (user, v1.94) the second return man leads by 4 yards: he goes by where you were 0.4 s ago and how fast you were going then, so he settles 4 yd ahead whether you're running or standing */
 }
 
 // ---------- blocks: both at half speed for 1.5 s (v0.72). The same blocker can't block that player again until 2 s after the block ends;
@@ -1958,7 +1969,7 @@ function sim(dt){
   if (twoMinDue() && G.clock <= 120) G.twoMinPending = true;   // it hit 2:00 during the play: the warning comes when the play ends (user, v1.26)
   if (input.btnUpEdge || !input.btn) G.aimArmed = true;   // the hike press has been let go: the button now throws
   { const h = held();   // first input after the change, a direction pressed or already held, or the button: you take over (v0.67/v0.68)
-    if (G.ctl && G.ctl.pending && (input.dirEdge || input.btnEdge || h.up || h.down || h.left || h.right)) G.ctl.pending = false; }
+    if (G.ctl && G.ctl.pending && (input.dirEdge || (input.btnEdge && !G.ctl.padOnly) || h.up || h.down || h.left || h.right)) G.ctl.pending = false; }   /* kickoff cover man: the D-pad only (v1.94) */
   /* dive (user, v0.24): on defense the button makes the defender you control dive in his running direction (8-way).
      He covers 1.5 yards in 0.3 s, then stays on the ground 0.8 s. No direction held = no running direction = no dive. */
   if (G.kick && kickLive()) return;   /* kickoff return: left the end zone? take a knee? (v1.82) */
@@ -2174,7 +2185,8 @@ function endPlay(type, info){
     else { const gain = (clamp(info.x, 10.5, 109.5) - G.los)*d; fd = gain >= G.toGo - 0.01; if (gain >= G.toGo - 0.01 || gain >= 5) good = off; else if (gain < 2) good = def; } }
   /* a 3rd- or 4th-down stop (short of the first down, incomplete passes included) is the defense's good play, with the 4 s
      reaction (user, v1.12 for 4th down; 3rd down added v1.16) */
-  const fourthStop = !G.kick && (G.down === 3 || G.down === 4) && (type === 'INC' || (type === 'DOWN' && !fd));
+  const fourthStop = !G.kick && (G.down === 3 || G.down === 4) && (type === 'INC' || (type === 'DOWN' && !fd))
+    && !(type === 'INC' && off === G.home && G.down === 3);   /* (user, v1.94) the home team's incomplete pass is only booed on 4th down */
   if (fourthStop) good = def;
   /* (user, v1.89) a kick return tackled: inside the returner's own 20 = the kicking team's good play, past his own 40 = the
      receiving team's, in between = no reaction; first-down size either way */
@@ -2183,9 +2195,10 @@ function endPlay(type, info){
   const nearGoal = !G.kick && type === 'DOWN' && !info.sack && off === G.home && info.x != null && (goalX(off) - info.x)*d <= 3;
   const intEnd = type === 'INTDOWN' && G.wasInt && !info.text; G.wasInt = false;   /* (user, v1.63) the end of an interception return: a cheer for the home team's pick, the long boo for the visitors' */
   G.diveTackle = false;   // every first down (user, v1.05) and every sack (user, v1.07): a 4 s cheer or boo
-  if (!DEMO && Math.random() < 0.25) playRiff();   // stadium music on about 1 in 4 dead balls
+  /* (user, v1.94) the stadium organ is gone: the band has replaced it */
   switch(type){
     case 'TD': { const T = info.team; G.score[T] += 7; G.stats.td[T]++; if (T === def) G.stats.pick6++;
+      if (T === G.home && AC){ bandStopAll(); if (bandPiece('tdstab')) G.bandCount = -1; }   /* (user, v1.94) home touchdowns: the band's Triple Stab, right away; any band piece still playing fades out */
       text = 'TOUCHDOWN!'; sub = TEAM[T].name+' +7'; scored = true; G.lastScorer = T; changePoss(1-T, own35(1-T)); G.pendingKick = {k:T, from:35}; break; }   /* the scoring team kicks off (v1.82) */
     case 'SAFETY': sfx('safety'); G.stats.safety++; G.score[def] += 2; text = 'SAFETY!'; sub = TEAM[def].name+' +2'; scored = true; G.lastScorer = def;
       changePoss(def, own35(def)); G.pendingKick = {k:off, from:20}; break;   /* the safety kick, from the 20 (v1.82) */
@@ -2569,6 +2582,7 @@ function update(dt){
 function controlledPlayer(){
   if (!G || G.phase === 'gameover') return null;
   if (G.phase === 'dead' && G.tdBy && G.tdCtl) return G.tdCtl;   // touchdown celebration: the player you had at the score (v1.11)
+  if (G.kick && G.ctl && G.ctl.p.team === G.def) return G.ctl.p;   /* kickoff cover man: the ring is on him even before you take over (v1.94) */
   if (isHuman(G.def)) return (G.ctl && !G.ctl.pending && G.ctl.p.team === G.def) ? G.ctl.p : G.lb;   // ring on your linebacker from the start; moves only when you take over another defender (user, v0.24)
   if (G.phase !== 'live') return null;
   if (G.mode === 'run' || G.mode === 'loose') return G.ctl ? G.ctl.p : null;
