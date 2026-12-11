@@ -166,7 +166,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
       <div class="row"><label>Controls</label><div class="seg" role="group" aria-label="Move the controls"><button type="button" id="ctlmove">MOVE</button><button type="button" id="ctlreset">RESET</button></div></div>
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <span class="vspeed"><button type="button" class="sdn" aria-label="Slower">&minus;</button><b class="sval">5</b><button type="button" class="sup" aria-label="Faster">+</button></span></label></div>
-    <small id="ver">Version 1.96</small>
+    <small id="ver">Version 1.97</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -979,13 +979,14 @@ function bandPlay(key, at){ let r;
 let BAND_OUTS = [];
 function bandStopAll(){ try { if (!AC) return; const t = AC.currentTime; for (const o of BAND_OUTS){ const g = o.g.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t+0.3); } } catch (e) {} BAND_OUTS = []; BAND_END = 0; }
 function bandPiece(name, at){ return bandPlay(name, at); }
-/* fireworks over the stadium when the home team wins: launch whistles, booms and crackle (Effects volume) */
+/* fireworks over the stadium when the home team wins: launch whistles, booms and crackle (Effects volume). (user, v1.97) louder, with a
+   sharper pop: whistle 0.04 -> 0.08, boom 0.6 -> 0.7, the bang's noise 0.3 -> 0.45 and brighter (cut 900 -> 2500 Hz), crackle about 3 times louder */
 function fireworkBoom(t){ try { if (!AC || !FX || VOL.fx <= 0) return;
-    const l = AC.createOscillator(), lg = AC.createGain(); l.type = 'sine'; l.frequency.setValueAtTime(900, t-0.5); l.frequency.exponentialRampToValueAtTime(2200, t); lg.gain.setValueAtTime(0.0001, t-0.5); lg.gain.exponentialRampToValueAtTime(0.04, t-0.45); lg.gain.exponentialRampToValueAtTime(0.0001, t); l.connect(lg); lg.connect(FX); l.start(t-0.5); l.stop(t+0.02);
-    const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(35, t+0.6); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t+0.008); g.gain.exponentialRampToValueAtTime(0.0001, t+0.9); o.connect(g); g.connect(FX); o.start(t); o.stop(t+0.95);
-    const n = AC.createBufferSource(); n.buffer = noiseBuf(0.6); const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; const ng = AC.createGain(); ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(0.3, t+0.005); ng.gain.exponentialRampToValueAtTime(0.0001, t+0.5); n.connect(lp); lp.connect(ng); ng.connect(FX); n.start(t); n.stop(t+0.6);
+    const l = AC.createOscillator(), lg = AC.createGain(); l.type = 'sine'; l.frequency.setValueAtTime(900, t-0.5); l.frequency.exponentialRampToValueAtTime(2200, t); lg.gain.setValueAtTime(0.0001, t-0.5); lg.gain.exponentialRampToValueAtTime(0.08, t-0.45); lg.gain.exponentialRampToValueAtTime(0.0001, t); l.connect(lg); lg.connect(FX); l.start(t-0.5); l.stop(t+0.02);
+    const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(35, t+0.6); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.7, t+0.008); g.gain.exponentialRampToValueAtTime(0.0001, t+0.9); o.connect(g); g.connect(FX); o.start(t); o.stop(t+0.95);
+    const n = AC.createBufferSource(); n.buffer = noiseBuf(0.6); const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2500; const ng = AC.createGain(); ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(0.45, t+0.005); ng.gain.exponentialRampToValueAtTime(0.0001, t+0.5); n.connect(lp); lp.connect(ng); ng.connect(FX); n.start(t); n.stop(t+0.6);
     for (let i = 0; i < 45; i++){ const st = t + 0.15 + Math.random()*0.9, c = AC.createBufferSource(); c.buffer = noiseBuf(0.02); const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2500; const cg = AC.createGain();
-      cg.gain.setValueAtTime(0.0001, st); cg.gain.exponentialRampToValueAtTime(0.12*Math.random()+0.03, st+0.001); cg.gain.exponentialRampToValueAtTime(0.0001, st+0.02); c.connect(hp); hp.connect(cg); cg.connect(FX); c.start(st); c.stop(st+0.03); }
+      cg.gain.setValueAtTime(0.0001, st); cg.gain.exponentialRampToValueAtTime(0.35*Math.random()+0.1, st+0.001); cg.gain.exponentialRampToValueAtTime(0.0001, st+0.02); c.connect(hp); hp.connect(cg); cg.connect(FX); c.start(st); c.stop(st+0.03); }
   } catch (e) {} }
 function crowdReact(team, big, fd){   // home team's good play: cheers; visitors' good play: boos (user, v0.61). Returns its bus.
   if (team == null || !G || G.home == null) return null; return team === G.home ? crowdCheer(big, fd) : crowdBoo(big, fd); }
@@ -2050,12 +2051,12 @@ function sim(dt){
     // a diver doesn't grapple: he's at the runner's feet and trips him, so the runner slows and falls by himself (user, v0.40)
     const holders = hitters.filter(h => !h.dive);
     if (!holders.length){   // tripped by a dive: the fumble roll stays at the contact (user, v1.50); the play stays live while he falls (0.4 s) and he's down when he lands
-      if (first && rnd() < fumP) return fumble(c, hitters);
+      if (first && !G.kick && rnd() < fumP) return fumble(c, hitters);   /* no fumbles on kick returns (user, v1.97) */
       c.hitBefore = true; G.diveTackle = true; c.tripT = 0.4; c.tripSack = c === G.qb && G.mode === 'pass'; c.tripBy = hitters.slice(); c.grappled = true; c.vx = c.vy = 0; return;   /* tripBy: the diver(s), so a dive sack gets its celebration (v1.95) */
     }
     c.hitBefore = true; G.diveTackle = hitters.some(h => h.dive);
     c.tripBy = hitters.filter(h => h.dive);   /* divers who hit him along with the holders: they celebrate a sack too (v1.95) */
-    G.grapple = {t:0, c, tacklers:holders, sack: c===G.qb && G.mode==='pass', fum: first ? fumP : 0};   // a regular tackle's fumble is rolled when he hits the ground, at the end of the grapple (user, v1.50)
+    G.grapple = {t:0, c, tacklers:holders, sack: c===G.qb && G.mode==='pass', fum: first && !G.kick ? fumP : 0};   // a regular tackle's fumble is rolled when he hits the ground, at the end of the grapple (user, v1.50)
     c.grappled = true; for (const h of holders) h.grappled = true;
   }
 }
@@ -2071,7 +2072,7 @@ function grappleStep(dt){
   const dv = G.all.find(o => o.team !== T && o.dive && !g.tacklers.includes(o) && !(o.downT > 0) && dist(o, c) < TACKLE);
   if (dv){ G.grapple = null; dv.dive = null; dv.vx = dv.vy = 0; dv.grappled = false; G.diveTackle = true;
     const all = [...g.tacklers, dv];
-    if ((g.fum && rnd() < g.fum) || rnd() < 0.18){ c.grappled = false; for (const h of all){ h.grappled = false; h.fallT = 0.4; h.backFall = false; h.vx = h.vy = 0; } return fumble(c, all); }
+    if (!G.kick && ((g.fum && rnd() < g.fum) || rnd() < 0.18)){   /* not on kick returns (v1.97) */ c.grappled = false; for (const h of all){ h.grappled = false; h.fallT = 0.4; h.backFall = false; h.vx = h.vy = 0; } return fumble(c, all); }
     c.grappled = false; for (const h of all) h.grappled = false; goDownWith(c, all);
     const inOwnEZ = (c.x-goalX(1-T))*dirT <= 0;
     if (T === G.off) return inOwnEZ ? endPlay('SAFETY') : endPlay('DOWN', {x:c.x, sack: g.sack});
@@ -2310,7 +2311,7 @@ function nextPlay(){
 
 /* touchdown celebration (user, v0.94): 5 s. The scorer raises his hands while you hold the HORN button (the computer's
    scorer raises his at random). Then he spikes the ball; it bounces twice and the next drive starts. */
-const TD_CELEB = 7;   // seconds of celebrating before the spike (user, v1.19; was 5)
+const TD_CELEB = 6;   // seconds of celebrating before the spike; also the knocker's time to stay away from the pile (user, v1.97; was 7)
 const SPIKE_REL = 0.28, SPIKE_END = 1.3, SHAKE_T = 0.4, LAND_SHAKE_T = 0.2, LAND_SHAKE_PX = 1.5;   /* landing shake: up to 1.5 px for 0.2 s (user, v1.72) */   // ball leaves his hand 0.28 s into the spike; the bounces are done about 1 s later
 function tdCelebration(dt){
   if (G.t < TD_CELEB){
@@ -2355,7 +2356,7 @@ function tdLive(dt){
   for (const p of G.all){ if (p.hahaT > 0) p.hahaT -= dt; if (p.bubbleT > 0) p.bubbleT -= dt; if (p.hitT > 0) p.hitT -= dt; }
   /* (user, v1.24) the man who knocked the scorer down and was never caught: when the celebration ends, a big crowd reaction for
      his team (cheers if it's the home team, boos if not) and an automatic "HA-ha!" with his hands up */
-  /* (user, v1.38) the knocker's reward: 7 s loose after his knockdown; the celebration ends 5 s after he gets it, or 5 s after the pile catches him */
+  /* (user, v1.38) the knocker's reward: 6 s loose after his knockdown (v1.97; was 7); the celebration ends 5 s after he gets it, or 5 s after the pile catches him */
   if (G.tdPile && G.tdPile.piled && G.celebEnd == null) G.celebEnd = G.t + 6;   // 6 s of pile-on (user, v1.52; was 5)
   if (G.tdKnocked && !G.tdPile && G.celebEnd == null) G.celebEnd = G.t + 5;   // safety: knocked down with no knocker to chase
   if (G.tdPile && !G.tdEscaped && G.knockT != null && G.t >= G.knockT + TD_CELEB && !G.tdPile.piled){ G.tdEscaped = true; G.celebEnd = G.t + 5; if (!gameEnding()){ crowdCut(G.tdCrowd); G.tdCrowd = crowdReact(G.tdPile.team, true, false); }   /* (v1.91) not on the game's last play: the crowd's reacting to the result */ sayVictory(); G.victoryEnd = G.t + (sayVictory.len || 1.6); G.tdPile.hahaT = HAHA_T; G.tdPile.bubbleT = Infinity; }   /* (user, v1.37) the bubble stays up for the rest of the celebration */   // the escape reward also shows a HA-HA! bubble (user, v1.33)
@@ -3330,7 +3331,7 @@ function startFireworks(bursts){   // the night stadium; bursts = true adds the 
     if (bursts && now >= FWK.next){ const x = w*(0.15 + Math.random()*0.7), y = h*(0.12 + Math.random()*0.3), col = cols[Math.floor(Math.random()*cols.length)];
       FWK.bursts.push({x, y, col, t0:now + 500, rise:{x0:x + (Math.random()-0.5)*40*dpr, y0:h*0.75},
         parts:Array.from({length:60}, () => { const a = Math.random()*7, s = (40 + Math.random()*70)*dpr; return [Math.cos(a)*s, Math.sin(a)*s]; })});
-      if (FWK.n < 6 && AC) fireworkBoom(AC.currentTime + 0.5); FWK.n++; FWK.next = now + 450 + Math.random()*700; }
+      if (AC) fireworkBoom(AC.currentTime + 0.5); FWK.n++;   /* every burst has sound (user, v1.97; was the first 6) */ FWK.next = now + 450 + Math.random()*700; }
     FWK.bursts = FWK.bursts.filter(b => now - b.t0 < 1800);
     for (const b of FWK.bursts){ const t = (now - b.t0)/1000;
       if (t < 0){ const k = 1 + t/0.5; c.fillStyle = '#ffe9a8'; c.fillRect(b.rise.x0 + (b.x - b.rise.x0)*k, b.rise.y0 + (b.y - b.rise.y0)*k, 2*dpr, 4*dpr); continue; }
@@ -3344,7 +3345,7 @@ function showStats(from){ statsFrom = from; const ts = G.ts, ot = G.quarter > 4 
   $('sq').innerHTML = '<tr>' + qh.map(h => `<th>${h}</th>`).join('') + '</tr>' + [0,1].map(t => '<tr><td>' + n[t] + '</td>' + ts[t].q.slice(0, ot ? 5 : 4).map(v => `<td>${v}</td>`).join('') + `<td>${G.score[t]}</td></tr>`).join('');
   const r = (label, f) => `<tr><td>${label}</td><td>${f(ts[0])}</td><td>${f(ts[1])}</td></tr>`, y = v => Math.round(v);
   $('st').innerHTML = `<tr><th></th><th>${n[0]}</th><th>${n[1]}</th></tr>` + r('Total yards', t => y(Math.round(t.pass) + Math.round(t.rush)))   /* the sum of the two rounded numbers, so it always adds up (user, v1.78) */ + r('Passing yards', t => y(t.pass)) + r('Rushing yards', t => y(t.rush))
-    + r('Completions', t => `${t.comp} of ${t.att}`) + r('Turnovers', t => t.to) + r('Return yards', t => y(t.ret)) + r('Sacks', t => t.sack) + r('Broken tackles', t => t.broken)
+    + r('Completions', t => t.att ? `${t.comp}/${t.att} (${Math.round(100*t.comp/t.att)}%)` : '0/0') + r('Turnovers', t => t.to) + r('Return yards', t => y(t.ret)) + r('Sacks', t => t.sack) + r('Broken tackles', t => t.broken)
     + r('Passing TDs', t => t.ptd) + r('Rushing TDs', t => t.rtd) + r('Defensive TDs', t => t.dtd)
     + r('Time of possession', t => { const v = Math.round(t.top); return Math.floor(v/60) + ':' + String(v%60).padStart(2, '0'); });   /* (user, v1.73) */   /* (user, v1.65) */
   $('sh').textContent = from ? 'Game Stats' : 'Halftime'; $('sback').hidden = !from; $('shalf').hidden = !!from;
