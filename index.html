@@ -101,6 +101,15 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 #colpick { z-index: 6; background: #0b1a12; gap: 5px; padding-top: 4px; }
 #tname { display: block; margin: 6px auto 0; width: 210px; box-sizing: border-box; text-align: center; text-transform: uppercase; font: 700 18px var(--font-body); padding: 5px 10px; border-radius: 10px; border: 2px solid var(--ink); background: var(--cream); color: var(--ink); box-shadow: 0 3px 0 var(--ink); }   /* your team's name (user, v1.68) */
 #tname:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+#tname { cursor: pointer; }
+/* (user, v1.96) the team name pop-up: fills the space above the phone's keyboard, with a big box and a DONE button */
+#nameed { position: fixed; left: 0; right: 0; top: 0; height: 100vh; z-index: 50; background: #0b1a12; border-bottom: 3px solid var(--gold); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; padding: 4px 12px; }
+#nameed[hidden] { display: none; }
+#nameed label { font: 700 13px var(--font-body); color: var(--gold); letter-spacing: 1px; }
+#nameed .nrow { display: flex; gap: 10px; align-items: center; }
+#tname2 { width: 280px; height: 44px; box-sizing: border-box; text-align: center; text-transform: uppercase; font: 700 26px var(--font-body); padding: 2px 10px; border-radius: 10px; border: 2px solid var(--ink); background: var(--cream); color: var(--ink); }
+#tname2:focus { outline: 3px solid var(--gold); outline-offset: 2px; }
+#tnameok { height: 44px; padding: 0 22px; border-radius: 10px; border: 2px solid var(--ink); background: var(--gold); color: var(--ink); font: 700 20px var(--font-body); box-shadow: 0 3px 0 var(--ink); cursor: pointer; }
 #colpick .crow { display: flex; align-items: center; gap: 10px; }
 #colpick .kits { display: flex; align-items: flex-start; justify-content: space-between; width: 100%; max-width: 760px; }
 #colpick .kmid { text-align: center; padding-top: 18px; } #colpick .kmid h1 { font-size: 30px; } #colpick .kmid p { margin: 6px 0 0; font-size: 14px; }
@@ -151,13 +160,13 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     <div class="frow"><button class="big-btn alt" id="howb" type="button">HOW TO PLAY</button><button class="big-btn" id="start" type="button">START</button></div>
     <p>7 on 7 against the computer. Teams switch ends every quarter.</p>
     <div class="trow">
-      <button type="button" class="selbtn colbtn" id="colb1" aria-label="Team colors"><span class="swp"><i></i><i></i></span>COLORS</button>
+      <button type="button" class="selbtn colbtn" id="colb1" aria-label="Team setup"><span class="swp"><i></i><i></i></span>TEAM SETUP</button>
       <div class="row"><label>Team</label><div class="seg" role="group" aria-label="Home or away"><button type="button" id="sidehome" aria-pressed="true">HOME</button><button type="button" id="sideaway" aria-pressed="false">AWAY</button></div></div>
       <div class="row"><label>Quarter</label><div class="seg" role="group" aria-label="Quarter length in minutes"><button type="button" id="q5" aria-pressed="false">5</button><button type="button" id="q10" aria-pressed="false">10</button><button type="button" id="q15" aria-pressed="true">15</button></div></div>
       <div class="row"><label>Controls</label><div class="seg" role="group" aria-label="Move the controls"><button type="button" id="ctlmove">MOVE</button><button type="button" id="ctlreset">RESET</button></div></div>
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <span class="vspeed"><button type="button" class="sdn" aria-label="Slower">&minus;</button><b class="sval">5</b><button type="button" class="sup" aria-label="Faster">+</button></span></label></div>
-    <small id="ver">Version 1.95</small>
+    <small id="ver">Version 1.96</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -177,10 +186,11 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     <p>Keyboard: arrows or WASD, Space = button, 1–4 = formation.</p>
   </section>
 
+  <div id="nameed" hidden><label for="tname2">TEAM NAME</label><div class="nrow"><input id="tname2" maxlength="10" autocomplete="off" spellcheck="false" autocapitalize="characters" enterkeyhint="done" placeholder="COUGARS"><button type="button" id="tnameok">DONE</button></div></div>
   <section class="screen" id="colpick" hidden>
     <div class="kits">
       <button class="kit" id="kith" type="button" aria-pressed="true"><span class="kfig" id="kfh"></span><b>HOME</b></button>
-      <div class="kmid"><h1>Team Colors</h1><input id="tname" maxlength="10" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Team name" placeholder="TEAM NAME"><p id="colnote">Tap a uniform, then pick its colors.</p></div>
+      <div class="kmid"><h1>Team Setup</h1><input id="tname" readonly maxlength="10" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Team name" placeholder="TEAM NAME"><p id="colnote">Tap a uniform, then pick its colors.</p></div>
       <button class="kit" id="kita" type="button" aria-pressed="false"><span class="kfig" id="kfa"></span><b>AWAY</b></button>
     </div>
     <div class="crow"><span>Primary</span><div class="sws" id="swp" role="group" aria-label="Primary color: jersey, shoes, helmet stripe, pants stripes"></div></div>
@@ -194,7 +204,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     <h1>Quit This Game?</h1>
     <p>The score will be lost. The game is paused while you decide.</p>
     <div class="row"><button class="big-btn" id="qyes" type="button">QUIT TO MENU</button><button class="big-btn" id="qno" type="button" style="background:#2f6fe0">KEEP PLAYING</button></div>
-    <div class="row" style="align-items:flex-end"><button type="button" class="selbtn colbtn" id="colb2" aria-label="Team colors"><span class="swp"><i></i><i></i></span>COLORS</button>
+    <div class="row" style="align-items:flex-end"><button type="button" class="selbtn colbtn" id="colb2" aria-label="Team setup"><span class="swp"><i></i><i></i></span>TEAM SETUP</button>
       <div class="opt"><label>Jersey</label><div class="seg" role="group" aria-label="Which of your uniforms you wear"><button type="button" id="jhome" aria-pressed="true">HOME</button><button type="button" id="jaway" aria-pressed="false">AWAY</button></div></div></div>
     <div class="row"><button class="big-btn alt" id="qmove" type="button">MOVE CONTROLS</button><button class="big-btn alt" id="qstats" type="button">STATS</button></div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <span class="vspeed"><button type="button" class="sdn" aria-label="Slower">&minus;</button><b class="sval">5</b><button type="button" class="sup" aria-label="Faster">+</button></span></label></div>
@@ -1100,10 +1110,19 @@ function teamLook(u){ u = fullUni(u); const p = colHex(u.p), s = colHex(u.s);
 const HUMAN = 0, CPU = 1;
 /* (user, v1.68) your team's name: typed on the colors screen, up to 10 characters, shown in capitals, saved on this device until you change it; blank = COUGARS */
 const NAME_KEY = 'ccf-name', DEF_NAME = 'COUGARS';
-function setTeamName(v){ const n = (v || '').toUpperCase().trim().slice(0, 10); TEAM[HUMAN].name = n || DEF_NAME; try { localStorage.setItem(NAME_KEY, n); } catch (e) {} }
-try { const n = localStorage.getItem(NAME_KEY); if (n) TEAM[HUMAN].name = n; } catch (e) {}
+let NAME_SET = false;   /* you've typed a name (v1.96: it goes on the scoreboard) */
+function setTeamName(v){ const n = (v || '').toUpperCase().trim().slice(0, 10); TEAM[HUMAN].name = n || DEF_NAME; NAME_SET = !!n; try { localStorage.setItem(NAME_KEY, n); } catch (e) {} }
+try { const n = localStorage.getItem(NAME_KEY); if (n){ TEAM[HUMAN].name = n; NAME_SET = true; } } catch (e) {}
 { let saved = ''; try { saved = localStorage.getItem(NAME_KEY) || ''; } catch (e) {} $('tname').value = saved; }
-$('tname').addEventListener('input', e => { const el = e.target, at = el.selectionStart; el.value = el.value.toUpperCase(); try { el.setSelectionRange(at, at); } catch (x) {} setTeamName(el.value); });
+/* (user, v1.96) tapping the name opens the pop-up above the keyboard; DONE or the keyboard's enter key finishes */
+function nameFit(){ const vv = window.visualViewport, el = $('nameed'); if (!vv){ el.style.height = '100vh'; return; } el.style.top = vv.offsetTop + 'px'; el.style.height = vv.height + 'px'; }
+if (window.visualViewport){ visualViewport.addEventListener('resize', () => { if (!$('nameed').hidden) nameFit(); }); visualViewport.addEventListener('scroll', () => { if (!$('nameed').hidden) nameFit(); }); }
+function nameOpen(){ const i = $('tname2'); i.value = $('tname').value; $('nameed').hidden = false; nameFit(); i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (x) {} }
+function nameDone(){ const i = $('tname2'); setTeamName(i.value); $('tname').value = i.value.toUpperCase().trim().slice(0, 10); i.blur(); $('nameed').hidden = true; }
+$('tname').addEventListener('click', nameOpen);
+$('tname2').addEventListener('input', e => { const el = e.target, at = el.selectionStart; el.value = el.value.toUpperCase(); try { el.setSelectionRange(at, at); } catch (x) {} });
+$('tname2').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape'){ e.preventDefault(); nameDone(); } });
+$('tnameok').addEventListener('click', nameDone);
 /* which of your uniforms you're wearing this game (user, v1.24): starts as your Team choice; you can switch it from the game
    menu (jersey only: it doesn't change which team is Home). The computer's colors are picked at the start of the game and
    don't change. */
@@ -2663,7 +2682,11 @@ const FONT = {'0':['111','101','101','101','111'], '1':['010','110','010','010',
   /* letters for HOME / VISITORS on the scoreboard (user, v1.03) */
   'H':['101','101','111','101','101'], 'M':['10001','11011','10101','10001','10001'], 'E':['111','100','111','100','111'],
   'A':['010','101','111','101','101'], 'N':['1001','1101','1011','1001','1001'], 'L':['100','100','100','100','111'],
-  'V':['101','101','101','101','010'], 'I':['111','010','010','010','111'], 'S':['111','100','111','001','111'], 'R':['110','101','110','101','101'], ' ':['00','00','00','00','00']};
+  'V':['101','101','101','101','010'], 'I':['111','010','010','010','111'], 'S':['111','100','111','001','111'], 'R':['110','101','110','101','101'], ' ':['00','00','00','00','00'],
+  /* the rest of the alphabet, for your team's name on the scoreboard (user, v1.96) */
+  'B':['110','101','110','101','110'], 'C':['111','100','100','100','111'], 'F':['111','100','111','100','100'], 'J':['001','001','001','101','111'],
+  'K':['101','101','110','101','101'], 'P':['111','101','111','100','100'], 'U':['101','101','101','101','111'], 'W':['10001','10001','10101','11011','10001'],
+  'X':['101','101','010','101','101'], 'Y':['101','101','010','010','010'], 'Z':['111','001','010','100','111']};
 function blockWidth(str, px){ let w = 0; for (const ch of str){ const g = FONT[ch] || FONT[' ']; w += (g[0].length + 1)*px; } return w - px; }
 function blockText(str, x, y, px, color, align){
   let cx = align === 'center' ? x - blockWidth(str,px)/2 : align === 'right' ? x - blockWidth(str,px) : x;
@@ -3126,8 +3149,10 @@ function drawHUD(){
   /* HOME / VISITORS between each score and the clock (user, v1.03) */
   if (G.home != null){
     const sw = blockWidth(sc(0), 6), cw = blockWidth(clk, 6), inL = 150 + sw/2, inR = W/2 - cw/2;
-    const lab = t => t === G.home ? 'HOME' : 'VISITORS';
-    blockText(lab(0), (inL + inR)/2, 13, 3, C.white, 'center'); blockText(lab(1), W - (inL + inR)/2, 13, 3, C.white, 'center');
+    /* (user, v1.96) your team's name instead of HOME / VISITORS, if you've typed one; shrunk to fit if it's long */
+    const lab = t => t === HUMAN && NAME_SET ? TEAM[HUMAN].name : t === G.home ? 'HOME' : 'VISITORS';
+    const fit = str => Math.min(3, 3*(inR - inL - 16)/blockWidth(str, 3)), l0 = lab(0), l1 = lab(1), p0 = fit(l0), p1 = fit(l1);
+    blockText(l0, (inL + inR)/2, 13 + (3 - p0)*2.5, p0, C.white, 'center'); blockText(l1, W - (inL + inR)/2, 13 + (3 - p1)*2.5, p1, C.white, 'center');
   }
 }
 function drawDownBox(){   // down and distance near the bottom of the field: "1ST AND 10", "3RD AND 17", red on 4th down (user, v1.26)
@@ -3246,7 +3271,7 @@ function startGame(){
 }
 /* v0.59 fix: switching apps drops Chrome out of full screen, and a page is only allowed to go back to full screen on a tap
    or key press. So while a game is going, the first tap or key press after coming back puts it in full screen again. */
-['touchend','pointerup','keydown'].forEach(ev => addEventListener(ev, () => { if (G && !DEMO) goFull(); }, true));
+['touchend','pointerup','keydown'].forEach(ev => addEventListener(ev, () => { if (!DEMO) goFull(); }, true));   /* (user, v1.96) every screen, not just during a game: any tap or key puts it in full screen, landscape */
 function toTitle(){ postStop(); tossStop(); HALF.on = false; clearTimeout(HALF.timer); musicStop(); chantTick(false); murmurLevel(0); G = null; $('menu').hidden = true; $('forms').hidden = true; $('final').hidden = true; $('quit').hidden = true; $('title').hidden = false; btnEl.textContent = ''; }
 /* ============ the coin toss (user, v1.78; works like baseball's coin flip) ============
    At the start of every game and in overtime. You call it; the coin spins 1.6 s; the winner chooses. You choose RECEIVE or KICK (no timer);
