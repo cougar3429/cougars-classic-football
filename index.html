@@ -157,7 +157,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
       <div class="row"><label>Controls</label><div class="seg" role="group" aria-label="Move the controls"><button type="button" id="ctlmove">MOVE</button><button type="button" id="ctlreset">RESET</button></div></div>
     </div>
     <div class="vols"><label>Effects <input type="range" class="vfx" min="0" max="100" aria-label="Sound effects volume"></label><label>Voice <input type="range" class="vvoice" min="0" max="100" aria-label="Voice volume"></label><label>Crowd <input type="range" class="vcrowd" min="0" max="100" aria-label="Crowd volume"></label><label>Murmur <input type="range" class="vmurmur" min="0" max="100" aria-label="Crowd murmur volume"></label><label>Music <input type="range" class="vmusic" min="0" max="100" aria-label="Music volume"></label><label>Speed <span class="vspeed"><button type="button" class="sdn" aria-label="Slower">&minus;</button><b class="sval">5</b><button type="button" class="sup" aria-label="Faster">+</button></span></label></div>
-    <small id="ver">Version 1.94</small>
+    <small id="ver">Version 1.95</small>
   </section>
 
   <section class="screen" id="how" hidden>
@@ -2032,9 +2032,10 @@ function sim(dt){
     const holders = hitters.filter(h => !h.dive);
     if (!holders.length){   // tripped by a dive: the fumble roll stays at the contact (user, v1.50); the play stays live while he falls (0.4 s) and he's down when he lands
       if (first && rnd() < fumP) return fumble(c, hitters);
-      c.hitBefore = true; G.diveTackle = true; c.tripT = 0.4; c.tripSack = c === G.qb && G.mode === 'pass'; c.grappled = true; c.vx = c.vy = 0; return;
+      c.hitBefore = true; G.diveTackle = true; c.tripT = 0.4; c.tripSack = c === G.qb && G.mode === 'pass'; c.tripBy = hitters.slice(); c.grappled = true; c.vx = c.vy = 0; return;   /* tripBy: the diver(s), so a dive sack gets its celebration (v1.95) */
     }
     c.hitBefore = true; G.diveTackle = hitters.some(h => h.dive);
+    c.tripBy = hitters.filter(h => h.dive);   /* divers who hit him along with the holders: they celebrate a sack too (v1.95) */
     G.grapple = {t:0, c, tacklers:holders, sack: c===G.qb && G.mode==='pass', fum: first ? fumP : 0};   // a regular tackle's fumble is rolled when he hits the ground, at the end of the grapple (user, v1.50)
     c.grappled = true; for (const h of holders) h.grappled = true;
   }
@@ -2173,7 +2174,8 @@ function endPlay(type, info){
   if (type === 'TD'){ for (const p of G.all){ p.blockedT = 0; p.slowT = 0; p.blockWith = null; p.throwT = 0; p.throwBy = null; p.throwV = null; }   /* v1.29 fix: a block still running when the touchdown was scored never ran down during the celebration, so that player couldn't dive */
     G.tdBy = bc; G.tdOff = G.off; G.tdCtl = (G.ctl && G.ctl.p && isHuman(G.ctl.p.team)) ? G.ctl.p : (isHuman(G.def) ? humanDefender() || G.lb : null); /* v1.12 fix: was controlledPlayer(), which gives nobody once the play is dead */ G.tdKnocked = false; G.tdChaser = null; G.tdPile = null; G.tdDiver = null; G.shakeT = 0; for (const p of G.all){ p.tdVx = p.vx || 0; p.tdVy = p.vy || 0; p.tdArrived = false; p.boost = 1; p.slowT = 0; p.hahaT = 0; p.bubbleT = 0; } G.tdEscaped = false; G.celebEnd = null; G.knockT = null; G.victoryEnd = 0; G.freezeDone = false; G.freezeUntil = 0; }   /* no leftover catch-up boost or block slowdown (user, v1.24) */ else if (type === 'DOWN' || type === 'INTDOWN' || type === 'SAFETY'){ G.downed = bc; G.downAt = performance.now() - (G.downEarly ? 1000 : 0); G.downEarly = false;
     const sack = (type === 'DOWN' && info && info.sack) || (type === 'SAFETY' && !G.kick && bc && bc === G.qb && (G.mode === 'pass' || bc.tripSack));
-    G.sackers = sack && G.downTacklers && G.downTacklers.length ? G.downTacklers.slice() : null; }   /* (user, v1.88) a sack (safeties too): every tackler gets up and holds his hands up until the next play */
+    const sk = [...(G.downTacklers || []), ...((bc && bc.tripBy) || []).filter(p => !(G.downTacklers || []).includes(p))];   /* (v1.95 fix) a sack by a dive: the diver who tripped him celebrates too */
+    G.sackers = sack && sk.length ? sk : null; G.sackDivers = sack && bc && bc.tripBy ? bc.tripBy : null; }   /* (user, v1.88) a sack (safeties too): every tackler gets up and holds his hands up until the next play */
   if (type === 'DOWN' || type === 'INTDOWN' || type === 'SAFETY') sfx('whistle');   // runner down: whistle
   /* whose good play was it? (user, v0.61) Offense: touchdown, first down, 5+ yards. Defense: sack, interception, fumble recovered
      from the other team, safety, or holding the gain under 2 yards (not a first down or TD). An incomplete pass counts for nobody. */
@@ -2787,6 +2789,7 @@ function poseFor(p, moving, spd){
             arms:[{u:0.35+0.6*(1-g),e:0.2},{u:0.25+0.6*(1-g),e:0.2}], lying:true, dove:true, fall:1-g};   // pushing up off the turf
   }
   if (G.phase === 'dead' || G.phase === 'gameover'){
+    if (G.sackers && G.sackers.includes(p) && G.sackDivers && G.sackDivers.includes(p)) return POSES.cheer(performance.now()/1000);   /* a diver who made the sack: up from his dive (above), then hands up (v1.95) */
     if (G.sackers && G.sackers.includes(p)){ const el = (performance.now() - (G.downAt||0))/1000;   /* (user, v1.88) a sacker: goes down with the QB (0.4 s), gets up the way he went down (0.7 s), then both hands up like a touchdown */
       if (el < 0.4) return tackleFall(el/0.4);
       if (el < 1.1) return tackleFall(1 - (el - 0.4)/0.7);
